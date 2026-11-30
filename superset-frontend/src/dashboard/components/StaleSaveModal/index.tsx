@@ -25,6 +25,7 @@ import {
   setUnsavedChanges,
 } from 'src/dashboard/actions/dashboardState';
 import { armUnsavedChangesPrompt } from 'src/dashboard/util/unsavedChangesPrompt';
+import { allowUnloadNow } from 'src/hooks/useBeforeUnload';
 import { DashboardState, RootState } from 'src/dashboard/types';
 import {
   SAVE_TYPE_NEWDASHBOARD,
@@ -96,6 +97,7 @@ export function StaleSaveModal({
 export const reloadWithoutEdits = () => {
   // the person chose to drop the edits: no "Leave site?" asking again
   armUnsavedChangesPrompt(false);
+  allowUnloadNow();
   const url = new URL(window.location.href);
   url.searchParams.delete('edit');
   window.location.assign(url);

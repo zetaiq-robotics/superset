@@ -88,6 +88,7 @@ import {
 } from 'src/dashboard/live/changeSummary';
 import type { UnavailableReason } from 'src/dashboard/live/classifyEvent';
 import { armUnsavedChangesPrompt } from 'src/dashboard/util/unsavedChangesPrompt';
+import { allowUnloadNow } from 'src/hooks/useBeforeUnload';
 import {
   adoptOwnWrite,
   setDashboardVersions,
@@ -618,6 +619,7 @@ export function saveDashboardRequest(
       dispatch(saveDashboardFinished());
       // the edits are saved (in the copy): no "Leave site?" on the way there
       armUnsavedChangesPrompt(false);
+      allowUnloadNow();
       navigateTo(`/dashboard/${(response.json as JsonObject).result?.id}/`);
       dispatch(addSuccessToast(t('This dashboard was saved successfully.')));
       return response;
@@ -706,6 +708,7 @@ export function saveDashboardRequest(
         // The prompt follows that flag a render later; a still-armed prompt cancels the page load below
         // and leaves the editor on /dashboard/new/ (live 2026-11-30), so it goes off now.
         armUnsavedChangesPrompt(false);
+        allowUnloadNow();
         navigateTo(`/superset/dashboard/${createdId}/?edit=true`, {
           assign: true,
         });

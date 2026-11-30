@@ -15,8 +15,28 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: allowUnloadNow lets a chosen page load through.
  */
 import { useEffect } from 'react';
+
+let unloadAllowed = false;
+let allowTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * ZetaIQ: let the page load that starts now through without the prompt, for a load the
+ * person already chose (a new dashboard's first Save, Save as a copy, dropping edits).
+ * Every listener holds its flag until the next render, so it is told directly. The pass
+ * lapses after a moment, so a load that never happens leaves the prompt armed again.
+ */
+export function allowUnloadNow(): void {
+  unloadAllowed = true;
+  clearTimeout(allowTimer);
+  // ponytail: fixed 2 s window covers the beforeunload task of the load just started
+  allowTimer = setTimeout(() => {
+    unloadAllowed = false;
+  }, 2000);
+}
 
 /**
  * Custom hook to handle browser navigation/reload with unsaved changes
@@ -29,7 +49,7 @@ export const useBeforeUnload = (
 ): void => {
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!shouldWarn) return;
+      if (!shouldWarn || unloadAllowed) return;
 
       event.preventDefault();
       // Most browsers require returnValue to be set, even though they ignore custom messages

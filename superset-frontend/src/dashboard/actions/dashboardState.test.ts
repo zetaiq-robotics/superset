@@ -25,6 +25,8 @@ import {
   isFeatureEnabled,
 } from '@superset-ui/core';
 import { waitFor } from 'spec/helpers/testing-library';
+import { renderHook } from '@testing-library/react';
+import { useBeforeUnload } from 'src/hooks/useBeforeUnload';
 import { logging } from '@apache-superset/core/utils';
 
 import {
@@ -1546,6 +1548,8 @@ test('Save as a copy writes nothing to the original dashboard and leaves without
   // the original moved on ('c'): any write to it now would be refused
   const { dispatch, getState } = liveStore({ base: 'a', latest: 'c' });
   armUnsavedChangesPrompt(true);
+  // the dashboard header's own prompt (useUnsavedChangesPrompt → useBeforeUnload), still armed
+  const headerPrompt = renderHook(() => useBeforeUnload(true));
   let armedAtNavigation: boolean | undefined;
   mockNavigateTo.mockImplementationOnce(() => {
     armedAtNavigation = leavePromptArmed();
@@ -1568,6 +1572,7 @@ test('Save as a copy writes nothing to the original dashboard and leaves without
     JSON.parse(post.mock.calls[0][0].jsonPayload.json_metadata),
   ).toHaveProperty('chart_configuration');
   armUnsavedChangesPrompt(false);
+  headerPrompt.unmount();
   post.mockRestore();
   stubs.restore();
 });
@@ -1581,6 +1586,9 @@ test('the first Save of a new dashboard leaves for it without a prompt', async (
     .mockResolvedValue({ json: { id: 42 } } as any);
   const { dispatch, getState } = liveStore({ base: null, latest: null });
   armUnsavedChangesPrompt(true);
+  // The dashboard header's own prompt (useUnsavedChangesPrompt → useBeforeUnload) holds
+  // hasUnsavedChanges until the next render: live, it was the one that cancelled the load.
+  const headerPrompt = renderHook(() => useBeforeUnload(true));
   let armedAtNavigation: boolean | undefined;
   mockNavigateTo.mockImplementationOnce(() => {
     armedAtNavigation = leavePromptArmed();
@@ -1598,5 +1606,6 @@ test('the first Save of a new dashboard leaves for it without a prompt', async (
   );
   expect(armedAtNavigation).toBe(false);
   armUnsavedChangesPrompt(false);
+  headerPrompt.unmount();
   post.mockRestore();
 });
