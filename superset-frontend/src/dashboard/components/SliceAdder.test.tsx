@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  *
+ * Modified by ZetaIQ: the save-first note on a dashboard not stored yet.
  * Modified by ZetaIQ: tests for the `dashboard.slices.folder` and
  * `dashboard.slices.itemSubtitle` extensions.
  */
@@ -156,7 +157,18 @@ describe('SliceAdder', () => {
     const createButton = screen.getByText('Create new chart').closest('button');
     expect(createButton).toBeDisabled();
     expect(createButton).toHaveAttribute('title', 'Save the dashboard first');
+    // Said on the page too, not only in a hover title (live 2026-11-30: a click looked like nothing happened).
+    expect(
+      screen.getByText('Save the dashboard first to create a chart for it'),
+    ).toBeInTheDocument();
     windowSpy.mockRestore();
+  });
+
+  test('a stored dashboard shows no save-first note', () => {
+    renderSliceAdder(defaultProps);
+    expect(
+      screen.queryByText('Save the dashboard first to create a chart for it'),
+    ).not.toBeInTheDocument();
   });
 
   test('opens new chart in new tab when create new chart is clicked', () => {

@@ -16,6 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  *
+ * Modified by ZetaIQ: a note on the page says why Create new chart waits for a first Save.
  * Modified by ZetaIQ: `dashboard.slices.folder` scopes the chart list by extra
  * filters; `dashboard.slices.itemSubtitle` renders under each chart's name.
  */
@@ -120,6 +121,16 @@ const NewChartButtonContainer = styled.div`
     display: flex;
     justify-content: flex-end;
     padding: ${theme.sizeUnit * 3}px ${theme.sizeUnit * 2}px 0;
+  `}
+`;
+
+// Modified by ZetaIQ: why Create new chart is off on a dashboard not stored yet, said on the page.
+const SaveFirstNote = styled.div`
+  ${({ theme }) => css`
+    padding: ${theme.sizeUnit}px ${theme.sizeUnit * 2}px 0;
+    text-align: right;
+    font-size: ${theme.fontSizeSM}px;
+    color: ${theme.colorTextSecondary};
   `}
 `;
 
@@ -508,6 +519,11 @@ function SliceAdder({
           {t('Create new chart')}
         </NewChartButton>
       </NewChartButtonContainer>
+      {!dashboardId && (
+        <SaveFirstNote>
+          {t('Save the dashboard first to create a chart for it')}
+        </SaveFirstNote>
+      )}
       <Controls>
         <Input
           placeholder={

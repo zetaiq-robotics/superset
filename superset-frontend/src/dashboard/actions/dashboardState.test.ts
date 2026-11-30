@@ -17,6 +17,7 @@
  * under the License.
  *
  * Modified by ZetaIQ: tests for the guarded full save and the stale-save choices.
+ * Modified by ZetaIQ: a new dashboard's first Save leaves without a "Leave site?" prompt.
  */
 import {
   JsonResponse,
@@ -1569,4 +1570,33 @@ test('Save as a copy writes nothing to the original dashboard and leaves without
   armUnsavedChangesPrompt(false);
   post.mockRestore();
   stubs.restore();
+});
+
+// ZetaIQ: the first Save of a new dashboard leaves for the stored one with the
+// "Leave site?" prompt already off (live 2026-11-30: still armed, it cancelled
+// the page load, and the editor stayed on /dashboard/new/ with no id).
+test('the first Save of a new dashboard leaves for it without a prompt', async () => {
+  const post = jest
+    .spyOn(SupersetClient, 'post')
+    .mockResolvedValue({ json: { id: 42 } } as any);
+  const { dispatch, getState } = liveStore({ base: null, latest: null });
+  armUnsavedChangesPrompt(true);
+  let armedAtNavigation: boolean | undefined;
+  mockNavigateTo.mockImplementationOnce(() => {
+    armedAtNavigation = leavePromptArmed();
+  });
+
+  await saveDashboardRequest(
+    { ...mockDashboardData, zetaPath: 'QA', uuid: 'u-9' },
+    NEW_DASHBOARD_ID,
+    SAVE_TYPE_OVERWRITE,
+  )(dispatch, getState);
+
+  expect(mockNavigateTo).toHaveBeenCalledWith(
+    '/superset/dashboard/42/?edit=true',
+    { assign: true },
+  );
+  expect(armedAtNavigation).toBe(false);
+  armUnsavedChangesPrompt(false);
+  post.mockRestore();
 });

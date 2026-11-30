@@ -20,6 +20,7 @@
  * Modified by ZetaIQ: writes count as own writes, so live events wait for them.
  * Modified by ZetaIQ: DASHBOARD_UNAVAILABLE, when a live refresh finds the dashboard gone.
  * Modified by ZetaIQ: DASHBOARD_UNAVAILABLE carries the reason, when known.
+ * Modified by ZetaIQ: a new dashboard's first Save turns the "Leave site?" prompt off before it leaves.
  */
 /* eslint camelcase: 0 */
 import { ActionCreators as UndoActionCreators } from 'redux-undo';
@@ -702,6 +703,9 @@ export function saveDashboardRequest(
       const open = (createdId: number) => {
         dispatch(saveDashboardFinished());
         dispatch(setUnsavedChanges(false)); // stored: leaving must not ask "Leave site?"
+        // The prompt follows that flag a render later; a still-armed prompt cancels the page load below
+        // and leaves the editor on /dashboard/new/ (live 2026-11-30), so it goes off now.
+        armUnsavedChangesPrompt(false);
         navigateTo(`/superset/dashboard/${createdId}/?edit=true`, {
           assign: true,
         });
