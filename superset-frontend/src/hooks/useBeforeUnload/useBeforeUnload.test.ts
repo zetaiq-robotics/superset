@@ -15,9 +15,11 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: allowUnloadNow lets a chosen page load through.
  */
 import { renderHook } from '@testing-library/react';
-import { useBeforeUnload } from './index';
+import { allowUnloadNow, useBeforeUnload } from './index';
 
 function createMockEvent() {
   return {
@@ -153,4 +155,24 @@ test('should handle multiple instances independently', () => {
   expect(removeEventListenerSpy.mock.calls.length).toBeGreaterThan(
     removalCount,
   );
+});
+
+// ZetaIQ: a page load the person already chose (a new dashboard's first Save, Save as a copy,
+// dropping edits) goes out without the prompt. The listener holds its flag until the next
+// render, so it is told directly, for the page load that starts now only.
+test('allowUnloadNow lets the page load that starts now through, then warns again', () => {
+  jest.useFakeTimers();
+  renderHook(() => useBeforeUnload(true));
+  const handler = getMockHandler();
+
+  allowUnloadNow();
+  const now = createMockEvent();
+  handler(now);
+  expect(now.preventDefault).not.toHaveBeenCalled();
+
+  jest.runOnlyPendingTimers();
+  const later = createMockEvent();
+  handler(later);
+  expect(later.preventDefault).toHaveBeenCalled();
+  jest.useRealTimers();
 });
