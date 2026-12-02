@@ -26,6 +26,7 @@ import {
 } from 'src/dashboard/actions/dashboardState';
 import { armUnsavedChangesPrompt } from 'src/dashboard/util/unsavedChangesPrompt';
 import { allowUnloadNow } from 'src/hooks/useBeforeUnload';
+import { DRAFT_PARAM, dropPageDraft } from 'src/dashboard/util/editDraft';
 import { DashboardState, RootState } from 'src/dashboard/types';
 import {
   SAVE_TYPE_NEWDASHBOARD,
@@ -94,14 +95,17 @@ export function StaleSaveModal({
   );
 }
 
-export const reloadWithoutEdits = () => {
-  // the person chose to drop the edits: no "Leave site?" asking again
-  armUnsavedChangesPrompt(false);
-  allowUnloadNow();
-  const url = new URL(window.location.href);
-  url.searchParams.delete('edit');
-  window.location.assign(url);
-};
+export const reloadWithoutEdits = () =>
+  // the charts made from the edit go with it (src/dashboard/util/editDraft)
+  dropPageDraft(() => {
+    // the person chose to drop the edits: no "Leave site?" asking again
+    armUnsavedChangesPrompt(false);
+    allowUnloadNow();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('edit');
+    url.searchParams.delete(DRAFT_PARAM);
+    window.location.assign(url);
+  });
 
 /** The edit-mode Save's stale-save modal, opened by saveDashboardRequest. */
 export default function DashboardStaleSave() {

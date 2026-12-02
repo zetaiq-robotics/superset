@@ -16,7 +16,8 @@
  * specific language governing permissions and limitations
  * under the License.
  *
- * Modified by ZetaIQ: a note on the page says why Create new chart waits for a first Save.
+ * Modified by ZetaIQ: Create new chart works before a first Save: the unsaved edit goes along as a
+ * draft and the chart is attached by the dashboard's Save.
  * Modified by ZetaIQ: `dashboard.slices.folder` scopes the chart list by extra
  * filters; `dashboard.slices.itemSubtitle` renders under each chart's name.
  */
@@ -56,8 +57,12 @@ import {
 } from 'src/dashboard/util/constants';
 import { debounce, pickBy } from 'lodash-es';
 import { Dispatch } from 'redux';
-import { Slice } from 'src/dashboard/types';
+import { useStore } from 'react-redux';
+import { RootState, Slice } from 'src/dashboard/types';
 import { navigateTo } from 'src/utils/navigationUtils';
+import { openDraft } from 'src/dashboard/util/editDraft';
+import { armUnsavedChangesPrompt } from 'src/dashboard/util/unsavedChangesPrompt';
+import { allowUnloadNow } from 'src/hooks/useBeforeUnload';
 import type { ConnectDragSource } from 'react-dnd';
 import getBootstrapData from 'src/utils/getBootstrapData';
 import AddSliceCard from './AddSliceCard';
@@ -121,16 +126,6 @@ const NewChartButtonContainer = styled.div`
     display: flex;
     justify-content: flex-end;
     padding: ${theme.sizeUnit * 3}px ${theme.sizeUnit * 2}px 0;
-  `}
-`;
-
-// Modified by ZetaIQ: why Create new chart is off on a dashboard not stored yet, said on the page.
-const SaveFirstNote = styled.div`
-  ${({ theme }) => css`
-    padding: ${theme.sizeUnit}px ${theme.sizeUnit * 2}px 0;
-    text-align: right;
-    font-size: ${theme.fontSizeSM}px;
-    color: ${theme.colorTextSecondary};
   `}
 `;
 
@@ -268,9 +263,18 @@ function SliceAdder({
   userId,
   selectedSliceIds = [],
   editMode = false,
-  dashboardId,
 }: SliceAdderProps) {
   const theme = useTheme();
+  const store = useStore<RootState>();
+  // ZetaIQ: the unsaved edit goes along as a draft (src/dashboard/util/editDraft); the chart is
+  // created with no dashboard and attached by the dashboard's Save. One tab: a page load the
+  // person chose, so no "Leave site?".
+  const createNewChart = useCallback(() => {
+    const url = openDraft(store.getState());
+    armUnsavedChangesPrompt(false);
+    allowUnloadNow();
+    navigateTo(url, { assign: true });
+  }, [store]);
   const slicesRequestRef = useRef<AbortController | Promise<unknown>>();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -507,23 +511,11 @@ function SliceAdder({
           icon={
             <Icons.PlusOutlined iconSize="m" iconColor={theme.colorPrimary} />
           }
-          onClick={() =>
-            navigateTo(`/chart/add?dashboard_id=${dashboardId}`, {
-              newWindow: true,
-            })
-          }
-          // Modified by ZetaIQ: a dashboard not stored yet has no id for the new chart to land on.
-          disabled={!dashboardId}
-          title={dashboardId ? undefined : t('Save the dashboard first')}
+          onClick={createNewChart}
         >
           {t('Create new chart')}
         </NewChartButton>
       </NewChartButtonContainer>
-      {!dashboardId && (
-        <SaveFirstNote>
-          {t('Save the dashboard first to create a chart for it')}
-        </SaveFirstNote>
-      )}
       <Controls>
         <Input
           placeholder={

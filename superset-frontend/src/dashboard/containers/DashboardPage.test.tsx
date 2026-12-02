@@ -18,6 +18,7 @@
  *
  * Modified by ZetaIQ: a test for the "no longer available" view.
  * Modified by ZetaIQ: tests for its reason-specific copy.
+ * Modified by ZetaIQ: tests for resuming an edit from its draft.
  */
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
@@ -46,6 +47,9 @@ import {
   NEW_DASHBOARD_ID,
 } from 'src/dashboard/util/constants';
 import { getUrlParam } from 'src/utils/urlUtils';
+import { fetchDatasourceMetadata } from 'src/dashboard/actions/datasources';
+import { setUnsavedChanges } from 'src/dashboard/actions/dashboardState';
+import { EditDraft, saveDraft } from 'src/dashboard/util/editDraft';
 import DashboardPage from './DashboardPage';
 
 const mockTheme = {
@@ -91,11 +95,13 @@ jest.mock('src/dashboard/actions/dashboardLayout', () => ({
 jest.mock('src/dashboard/actions/datasources', () => ({
   ...jest.requireActual('src/dashboard/actions/datasources'),
   setDatasources: jest.fn(() => ({ type: 'MOCK_SET_DATASOURCES' })),
+  fetchDatasourceMetadata: jest.fn(() => ({ type: 'MOCK_FETCH_DATASOURCE' })),
 }));
 
 jest.mock('src/dashboard/actions/dashboardState', () => ({
   ...jest.requireActual('src/dashboard/actions/dashboardState'),
   setDatasetsStatus: jest.fn(() => ({ type: 'MOCK_SET_DATASETS_STATUS' })),
+  setUnsavedChanges: jest.fn(() => ({ type: 'MOCK_SET_UNSAVED_CHANGES' })),
 }));
 
 jest.mock('src/components/CrudThemeProvider', () => ({
@@ -783,4 +789,157 @@ test('a new dashboard gets a uuid without crypto.randomUUID', async () => {
   } finally {
     Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
   }
+});
+
+// ZetaIQ: back from the chart editor, the unsaved edit is restored from its draft
+// (src/dashboard/util/editDraft) with the charts made for it placed on it.
+// a layout with one chart in one row on the grid
+const chartAt = (id: string, chartId: number) => ({
+  ROOT_ID: { type: 'ROOT', id: 'ROOT_ID', children: ['GRID_ID'] },
+  GRID_ID: {
+    type: 'GRID',
+    id: 'GRID_ID',
+    children: ['ROW-1'],
+    parents: ['ROOT_ID'],
+  },
+  'ROW-1': {
+    type: 'ROW',
+    id: 'ROW-1',
+    children: [id],
+    parents: ['ROOT_ID', 'GRID_ID'],
+  },
+  [id]: { id, type: 'CHART', children: [], meta: { chartId } },
+});
+const chartRow = (id: number, datasourceId: number) => ({
+  id,
+  params: '{}',
+  slice_name: `Chart ${id}`,
+  url: `/explore/?slice_id=${id}`,
+  viz_type: 'table',
+  datasource_id: datasourceId,
+  datasource_type: 'table',
+  changed_on_utc: '2026-12-01T00:00:00',
+});
+const draftOf = (over: Partial<EditDraft>): EditDraft => ({
+  key: 'd1',
+  dashboardId: 1,
+  title: 'Edited title',
+  folder: null,
+  layout: {},
+  info: { css: '.edited{}' },
+  base: 'v1',
+  returnPath: '',
+  createdChartIds: [21],
+  pendingChartIds: [21],
+  ...over,
+});
+const openPage = (idOrSlug: string) =>
+  render(
+    <Suspense fallback="loading">
+      <DashboardPage idOrSlug={idOrSlug} />
+    </Suspense>,
+    {
+      useRedux: true,
+      useRouter: true,
+      initialState: {
+        dashboardInfo: idOrSlug === 'new' ? {} : { id: 1, metadata: {} },
+        dashboardState: { sliceIds: [] },
+        nativeFilters: { filters: {} },
+        dataMask: {},
+      },
+    },
+  );
+const leaveDraft = () => {
+  sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
+};
+
+test('a stored dashboard opened with its draft resumes the unsaved edit, new charts placed', async () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/superset/dashboard/1/?edit=true&zeta_draft=d1',
+  );
+  saveDraft(draftOf({ layout: { ...chartAt('CHART-a', 11) } }));
+  mockUseDashboardCharts.mockReturnValue({
+    result: [
+      { id: 11, form_data: { slice_id: 11 } },
+      // taken off in the edit: it must not come back
+      { id: 13, form_data: { slice_id: 13 } },
+    ],
+    error: null,
+  });
+  jest
+    .spyOn(SupersetClient, 'get')
+    .mockResolvedValue({ json: { result: [chartRow(21, 4)] } } as any);
+
+  openPage('1');
+
+  await waitFor(() => expect(hydrateDashboard).toHaveBeenCalled());
+  const arg = (hydrateDashboard as jest.Mock).mock.calls[0][0];
+  expect(arg.dashboard).toMatchObject({
+    id: 1,
+    dashboard_title: 'Edited title',
+    css: '.edited{}',
+    etag: 'v1',
+  });
+  expect(arg.charts.map((c: { id: number }) => c.id)).toEqual([11, 21]);
+  await waitFor(() => expect(setUnsavedChanges).toHaveBeenCalledWith(true));
+  expect(fetchDatasourceMetadata).toHaveBeenCalledWith('4__table');
+  leaveDraft();
+});
+
+test('a draft named for another dashboard is not applied', async () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/superset/dashboard/1/?edit=true&zeta_draft=d2',
+  );
+  saveDraft(draftOf({ key: 'd2', dashboardId: 2 }));
+
+  openPage('1');
+
+  await waitFor(() => expect(hydrateDashboard).toHaveBeenCalled());
+  const arg = (hydrateDashboard as jest.Mock).mock.calls[0][0];
+  expect(arg.dashboard.dashboard_title).toBe('Test Dashboard');
+  expect(setUnsavedChanges).not.toHaveBeenCalled();
+  leaveDraft();
+});
+
+test('a new dashboard opened with its draft keeps its uuid, its edit and the charts on it', async () => {
+  window.history.replaceState(
+    null,
+    '',
+    '/superset/dashboard/new/?edit=true&folder=Ops&zeta_draft=u-1',
+  );
+  saveDraft(
+    draftOf({
+      key: 'u-1',
+      dashboardId: NEW_DASHBOARD_ID,
+      folder: 'Ops',
+      // a chart dragged in before the trip, and one made on it
+      layout: { ...chartAt('CHART-a', 12) },
+      info: { metadata: { native_filter_configuration: [{ id: 'f1' }] } },
+    }),
+  );
+  const get = jest.spyOn(SupersetClient, 'get').mockResolvedValue({
+    json: { result: [chartRow(12, 3), chartRow(21, 4)] },
+  } as any);
+
+  openPage('new');
+
+  await waitFor(() => expect(hydrateDashboard).toHaveBeenCalled());
+  expect(String(get.mock.calls[0][0].endpoint)).toContain('value:!(12,21)');
+  const arg = (hydrateDashboard as jest.Mock).mock.calls[0][0];
+  expect(arg.editMode).toBe(true);
+  expect(arg.dashboard).toMatchObject({
+    id: NEW_DASHBOARD_ID,
+    isNew: true,
+    uuid: 'u-1',
+    dashboard_title: 'Edited title',
+    metadata: { native_filter_configuration: [{ id: 'f1' }] },
+  });
+  expect(arg.charts.map((c: { id: number }) => c.id)).toEqual([12, 21]);
+  await waitFor(() => expect(setUnsavedChanges).toHaveBeenCalledWith(true));
+  leaveDraft();
 });

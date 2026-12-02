@@ -19,6 +19,7 @@
  * Modified by ZetaIQ: a test for the `dashboard.nav.left` extension.
  * Modified by ZetaIQ: a test for the "Newer version available" badge.
  * Modified by ZetaIQ: a test for the "Update waiting" chip.
+ * Modified by ZetaIQ: tests for Discard deleting the charts made from the edit.
  */
 // Imported first: loading this before 'spec/helpers/testing-library' or
 // '@superset-ui/core' ensures mockAntdWithDesktopBreakpoint is defined
@@ -29,7 +30,12 @@ import { useUnsavedChangesPrompt } from 'src/hooks/useUnsavedChangesPrompt';
 import { screen, userEvent, within, waitFor } from '@superset-ui/core/spec';
 import { ActionCreators as UndoActionCreators } from 'redux-undo';
 import fetchMock from 'fetch-mock';
-import { getExtensionsRegistry, JsonObject } from '@superset-ui/core';
+import {
+  getExtensionsRegistry,
+  JsonObject,
+  SupersetClient,
+} from '@superset-ui/core';
+import { readDraft, saveDraft } from 'src/dashboard/util/editDraft';
 import setupCodeOverrides from 'src/setup/setupCodeOverrides';
 import getUserName from 'src/utils/getUserName';
 import { render, createStore } from 'spec/helpers/testing-library';
@@ -1330,4 +1336,68 @@ test('a new dashboard offers no actions menu before its first save', () => {
   setup(newDashboardState);
   userEvent.click(screen.getByRole('img', { name: 'ellipsis' }));
   expect(screen.queryByTestId('header-actions-menu')).not.toBeInTheDocument();
+});
+
+// ZetaIQ: Discard deletes the charts made from the edit (src/dashboard/util/editDraft), then reloads
+// without edit mode or the draft; charts only dragged in were never recorded, so they stay.
+const discardWithDraft = (search: string) => {
+  const original = window.location;
+  const assign = jest.fn();
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: {
+      href: `http://localhost/superset/dashboard/1/${search}`,
+      search,
+      assign,
+    },
+  });
+  setup({
+    ...editableState,
+    dashboardState: { ...editableState.dashboardState, hasUnsavedChanges: true },
+  });
+  userEvent.click(screen.getByRole('button', { name: /discard/i }));
+  return {
+    assign,
+    restore: () =>
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: original,
+      }),
+  };
+};
+
+test('Discard deletes the charts made from the edit, then reloads out of edit mode', async () => {
+  saveDraft({
+    key: 'd1',
+    dashboardId: 1,
+    title: 'Edited',
+    folder: null,
+    layout: {},
+    info: {},
+    base: null,
+    returnPath: '',
+    createdChartIds: [21, 22],
+    pendingChartIds: [],
+  });
+  const del = jest
+    .spyOn(SupersetClient, 'delete')
+    .mockResolvedValue({} as any);
+  const { assign, restore } = discardWithDraft('?edit=true&zeta_draft=d1');
+  await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+  expect(del).toHaveBeenCalledWith({ endpoint: '/api/v1/chart/?q=!(21,22)' });
+  expect(String(assign.mock.calls[0][0])).toBe(
+    'http://localhost/superset/dashboard/1/',
+  );
+  expect(readDraft('d1')).toBeNull();
+  del.mockRestore();
+  restore();
+});
+
+test('Discard with no draft reloads at once and deletes nothing', () => {
+  const del = jest.spyOn(SupersetClient, 'delete');
+  const { assign, restore } = discardWithDraft('?edit=true');
+  expect(assign).toHaveBeenCalledTimes(1);
+  expect(del).not.toHaveBeenCalled();
+  del.mockRestore();
+  restore();
 });

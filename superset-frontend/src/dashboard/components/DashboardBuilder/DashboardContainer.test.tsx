@@ -992,3 +992,16 @@ test('waits for dashboard hydration before mounting cached charts', () => {
   expect(applyDashboardLabelsColorOnLoad).toHaveBeenCalled();
   expect(screen.getByTestId('mock-dashboard-grid')).toBeInTheDocument();
 });
+
+// ZetaIQ: a dashboard not stored yet (id 0, `/dashboard/new/`) renders its grid, so charts can be dropped on it
+// and charts made from it show before its first Save.
+test('renders the grid for a dashboard that is not stored yet', async () => {
+  setup({
+    dashboardInfo: {
+      ...mockState.dashboardInfo,
+      id: 0,
+      metadata: { ...mockState.dashboardInfo.metadata, native_filter_configuration: [] },
+    },
+  });
+  expect(await screen.findByTestId('mock-dashboard-grid')).toBeInTheDocument();
+});

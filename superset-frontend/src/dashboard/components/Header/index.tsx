@@ -23,6 +23,7 @@
  * was being edited (both would 404).
  * Modified by ZetaIQ: "Update waiting" beside the title while a refresh waits.
  * Modified by ZetaIQ: timed refresh follows the dashboard's refresh rules.
+ * Modified by ZetaIQ: Discard deletes the charts made from the edit.
  */
 /* eslint-env browser */
 import {
@@ -127,6 +128,7 @@ import { useHeaderActionsMenu } from './useHeaderActionsDropdownMenu';
 import { useHeaderAutoRefresh } from './useHeaderAutoRefresh';
 import AutoRefreshIndicator from '../AutoRefreshIndicator';
 import { RefreshButton } from '../RefreshButton';
+import { DRAFT_PARAM, dropPageDraft } from '../../util/editDraft';
 
 type DashboardPropertiesUpdate = {
   slug?: string;
@@ -242,12 +244,15 @@ const discardBtnStyle = (theme: SupersetTheme) => css`
   height: ${theme.sizeUnit * 8}px;
 `;
 
-const discardChanges = () => {
-  const url = new URL(window.location.href);
+// Modified by ZetaIQ: charts made from this edit go with it (src/dashboard/util/editDraft).
+const discardChanges = () =>
+  dropPageDraft(() => {
+    const url = new URL(window.location.href);
 
-  url.searchParams.delete('edit');
-  window.location.assign(url);
-};
+    url.searchParams.delete('edit');
+    url.searchParams.delete(DRAFT_PARAM);
+    window.location.assign(url);
+  });
 
 interface HeaderComponentProps {
   onOpenMobileFilters?: () => void;

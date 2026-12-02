@@ -19,6 +19,7 @@
  * Modified by ZetaIQ: tests for saving a chart opened from a dashboard to that dashboard only,
  * and for the `explore.save.folder` extension.
  * Modified by ZetaIQ: tests for the stale-save choices and the guarded add-to-dashboard.
+ * Modified by ZetaIQ: tests for a chart made from a dashboard being edited (?zeta_draft).
  */
 import configureStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
@@ -49,6 +50,11 @@ import SaveModal, {
   addChartToDashboard,
 } from 'src/explore/components/SaveModal';
 import { CHART_WIDTH } from 'src/dashboard/constants';
+import {
+  EditDraft,
+  readDraft,
+  saveDraft,
+} from 'src/dashboard/util/editDraft';
 import { GRID_COLUMN_COUNT } from 'src/dashboard/util/constants';
 
 jest.mock('src/utils/getBootstrapData', () => ({
@@ -1400,4 +1406,129 @@ test('a refused overwrite into a new dashboard reuses it on Save as a copy', asy
 
   await waitFor(() => expect(actions.createSlice).toHaveBeenCalledTimes(1));
   expect(actions.createDashboard).toHaveBeenCalledTimes(1);
+});
+
+// ZetaIQ: a chart made from a dashboard being edited (?zeta_draft) is attached by that dashboard's
+// own Save: the dialog names the dashboard but links nothing, records the chart in the draft and
+// goes back to the edit (src/dashboard/util/editDraft).
+const editDraftOf = (over: Partial<EditDraft> = {}): EditDraft => ({
+  key: 'd5',
+  dashboardId: 5,
+  title: 'Fleet health',
+  folder: null,
+  layout: {},
+  info: {},
+  base: null,
+  returnPath: '/superset/dashboard/5/?edit=true&zeta_draft=d5',
+  createdChartIds: [],
+  pendingChartIds: [],
+  ...over,
+});
+
+/** Opens the dialog from a draft, as Save as; `save` then clicks the button (the form gives way to a spinner). */
+const openFromDraft = (draft: EditDraft | null = editDraftOf()) => {
+  window.history.replaceState(
+    null,
+    '',
+    `/explore/?zeta_draft=${draft?.key ?? 'gone'}`,
+  );
+  const store = tableStore();
+  const seen = registerSaveFolder(); // clears the tab's storage
+  if (draft) saveDraft(draft);
+  // the recent dashboard must not be picked instead
+  sessionStorage.setItem('save_chart_recent_dashboard', '10');
+  const createSlice = jest.fn().mockResolvedValue({ id: 42 });
+  const utils = setup(
+    {
+      ...defaultProps,
+      actions: {
+        ...defaultProps.actions,
+        setFormData: jest.fn(),
+        createSlice,
+      },
+    },
+    store,
+  );
+  fireEvent.click(utils.getByRole('radio', { name: 'Save as...' }));
+  fireEvent.change(utils.getByTestId('new-chart-name'), {
+    target: { value: 'Copy' },
+  });
+  const save = (button: 'Save' | 'Save & go to dashboard') =>
+    fireEvent.click(utils.getByRole('button', { name: button }));
+  return { ...utils, createSlice, seen, store, save };
+};
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  sessionStorage.clear();
+});
+
+test('from a dashboard being edited: shown, locked, nothing linked, and back to the edit', async () => {
+  const { getByTestId, createSlice, seen, save } = openFromDraft();
+  const select = getByTestId('mock-async-select') as HTMLInputElement;
+  expect(select.value).toBe('Fleet health');
+  expect(select).toBeDisabled();
+  expect(seen[seen.length - 1]).toMatchObject({
+    dashboardIds: [5],
+    dashboardPath: null,
+  });
+  save('Save & go to dashboard');
+  await waitFor(() => expect(createSlice).toHaveBeenCalled());
+  expect(createSlice).toHaveBeenCalledWith('Copy', [], null, 'Plant A');
+  await waitFor(() =>
+    expect(window.location.pathname + window.location.search).toBe(
+      '/superset/dashboard/5/?edit=true&zeta_draft=d5',
+    ),
+  );
+  expect(readDraft('d5')).toMatchObject({
+    createdChartIds: [42],
+    pendingChartIds: [42],
+  });
+  // nothing asked of (or written to) the stored dashboard
+  expect(fetchMock.callHistory.calls(fetchDashboardEndpoint)).toHaveLength(0);
+});
+
+test('from a dashboard being edited, a plain Save records the chart and stays in Explore', async () => {
+  const { createSlice, store, save } = openFromDraft();
+  save('Save');
+  await waitFor(() => expect(hidden(store)).toBe(true));
+  expect(createSlice).toHaveBeenCalledWith('Copy', [], null, 'Plant A');
+  expect(window.location.pathname).toBe('/explore/');
+  expect(window.location.search).toContain('zeta_draft=d5');
+  expect(readDraft('d5')?.createdChartIds).toEqual([42]);
+});
+
+test('a chart for a dashboard not stored yet starts in its folder and goes back to it', async () => {
+  const { createSlice, seen, save } = openFromDraft(
+    editDraftOf({
+      key: 'u-1',
+      dashboardId: 0,
+      title: '[ untitled dashboard ]',
+      folder: 'Ops',
+      returnPath: '/superset/dashboard/new/?edit=true&folder=Ops&zeta_draft=u-1',
+    }),
+  );
+  expect(seen[seen.length - 1]).toMatchObject({
+    dashboardIds: [],
+    dashboardPath: 'Ops',
+  });
+  save('Save & go to dashboard');
+  await waitFor(() => expect(createSlice).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(window.location.pathname + window.location.search).toBe(
+      '/superset/dashboard/new/?edit=true&folder=Ops&zeta_draft=u-1',
+    ),
+  );
+  expect(readDraft('u-1')?.createdChartIds).toEqual([42]);
+});
+
+test('a draft that is gone (another tab) saves the chart with no dashboard', async () => {
+  const { getByTestId, createSlice, store, save } = openFromDraft(null);
+  const select = getByTestId('mock-async-select') as HTMLInputElement;
+  expect(select.value).toBe('');
+  expect(select).toBeEnabled();
+  save('Save');
+  await waitFor(() => expect(hidden(store)).toBe(true));
+  expect(createSlice).toHaveBeenCalledWith('Copy', [], null, 'Plant A');
+  expect(fetchMock.callHistory.calls(fetchDashboardEndpoint)).toHaveLength(0);
 });

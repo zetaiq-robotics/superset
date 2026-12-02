@@ -89,6 +89,7 @@ import {
 import type { UnavailableReason } from 'src/dashboard/live/classifyEvent';
 import { armUnsavedChangesPrompt } from 'src/dashboard/util/unsavedChangesPrompt';
 import { allowUnloadNow } from 'src/hooks/useBeforeUnload';
+import { settlePageDraft } from 'src/dashboard/util/editDraft';
 import {
   adoptOwnWrite,
   setDashboardVersions,
@@ -617,6 +618,8 @@ export function saveDashboardRequest(
       // saveChartConfiguration here would PUT this tab's dashboard (the
       // original, which the person chose not to overwrite).
       dispatch(saveDashboardFinished());
+      // ZetaIQ: charts made from this edit went with the copy's positions; the draft goes
+      settlePageDraft(layout);
       // the edits are saved (in the copy): no "Leave site?" on the way there
       armUnsavedChangesPrompt(false);
       allowUnloadNow();
@@ -672,6 +675,8 @@ export function saveDashboardRequest(
         dispatch(saveDashboardRequestSuccess(lastModifiedTime));
       }
       dispatch(saveDashboardFinished());
+      // ZetaIQ: charts made from this edit are linked by the positions saved; the rest go
+      settlePageDraft(layout);
       // Redirect using the slug from the update response, not the raw
       // submitted slug. The backend sanitizes reserved URL characters out of
       // the slug (BaseDashboardSchema.post_load strips `[^\w\-]`), so the raw
@@ -702,7 +707,9 @@ export function saveDashboardRequest(
         handleChartConfiguration();
       const metadata = cleanedData.metadata as JsonObject;
       const { uuid, zetaPath } = data;
-      const open = (createdId: number) => {
+      const open = async (createdId: number) => {
+        // charts made from this edit: linked by the positions sent; the rest go before the page load
+        await settlePageDraft(layout);
         dispatch(saveDashboardFinished());
         dispatch(setUnsavedChanges(false)); // stored: leaving must not ask "Leave site?"
         // The prompt follows that flag a render later; a still-armed prompt cancels the page load below

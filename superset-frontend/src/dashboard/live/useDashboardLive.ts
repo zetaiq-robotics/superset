@@ -32,6 +32,7 @@ import {
   setUnsavedChanges,
 } from 'src/dashboard/actions/dashboardState';
 import { reloadWithoutEdits } from 'src/dashboard/components/StaleSaveModal';
+import { dropPageDraft } from 'src/dashboard/util/editDraft';
 import {
   selectIsDashboardVersionPreviewActive,
   VersionHistoryRootState,
@@ -613,6 +614,8 @@ export function useDashboardLive(dashboardUuid: string) {
   /** "Discard my changes": load the latest version in place, leave edit mode. */
   const discard = useCallback(() => {
     const { id } = store.getState().dashboardInfo;
+    // the charts made from the edit go with it (src/dashboard/util/editDraft); no page load waits on them
+    dropPageDraft(() => {});
     dispatch(setUnsavedChanges(false));
     // leaving edit mode resets the prompt and the badge (the store listener)
     dispatch(setEditMode(false));

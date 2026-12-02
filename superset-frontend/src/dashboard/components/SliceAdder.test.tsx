@@ -16,7 +16,7 @@
  * specific language governing permissions and limitations
  * under the License.
  *
- * Modified by ZetaIQ: the save-first note on a dashboard not stored yet.
+ * Modified by ZetaIQ: Create new chart keeps the unsaved edit and stays in the tab.
  * Modified by ZetaIQ: tests for the `dashboard.slices.folder` and
  * `dashboard.slices.itemSubtitle` extensions.
  */
@@ -35,6 +35,10 @@ import {
 } from '@superset-ui/core';
 import { sliceEntitiesForDashboard as mockSliceEntities } from 'spec/fixtures/mockSliceEntities';
 import { configureStore } from '@reduxjs/toolkit';
+import { renderHook } from '@testing-library/react';
+import { useBeforeUnload } from 'src/hooks/useBeforeUnload';
+import { navigateTo } from 'src/utils/navigationUtils';
+import { readDraft } from 'src/dashboard/util/editDraft';
 import SliceAdder, {
   SliceAdderProps,
   sortByComparator,
@@ -70,6 +74,12 @@ jest.mock('lodash', () => ({
     return debouncedFn;
   },
 }));
+
+jest.mock('src/utils/navigationUtils', () => ({
+  ...jest.requireActual('src/utils/navigationUtils'),
+  navigateTo: jest.fn(),
+}));
+const mockNavigateTo = navigateTo as jest.Mock;
 
 const mockStore = configureStore({
   reducer: (state = { common: { locale: 'en' } }) => state,
@@ -150,38 +160,66 @@ describe('SliceAdder', () => {
     );
   });
 
-  // ZetaIQ: a new chart needs a stored dashboard to land on (save-paths spec §7.3).
-  test('a dashboard not stored yet cannot create a chart for itself', () => {
-    const windowSpy = jest.spyOn(window, 'open').mockImplementation();
-    renderSliceAdder({ ...defaultProps, dashboardId: 0 });
-    const createButton = screen.getByText('Create new chart').closest('button');
-    expect(createButton).toBeDisabled();
-    expect(createButton).toHaveAttribute('title', 'Save the dashboard first');
-    // Said on the page too, not only in a hover title (live 2026-11-30: a click looked like nothing happened).
-    expect(
-      screen.getByText('Save the dashboard first to create a chart for it'),
-    ).toBeInTheDocument();
-    windowSpy.mockRestore();
+  // ZetaIQ: Create new chart keeps the unsaved edit (a sessionStorage draft) and opens the New chart
+  // page in this tab; the chart is attached by the dashboard's own Save (src/dashboard/util/editDraft).
+  const editorStore = (info: Record<string, unknown>) =>
+    configureStore({
+      reducer: (
+        state = {
+          common: { locale: 'en' },
+          dashboardInfo: { metadata: {}, ...info },
+          dashboardState: { colorScheme: null, colorNamespace: null },
+          dashboardLayout: {
+            present: { HEADER_ID: { meta: { text: 'Edited title' } } },
+          },
+        },
+      ) => state,
+    });
+  // A pending "Leave site?" prompt: dispatch the event the browser would.
+  const leavePromptArmed = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  test('Create new chart keeps the edit and opens the New chart page in this tab', () => {
+    // the dashboard header's own prompt, armed by the unsaved edit
+    const headerPrompt = renderHook(() => useBeforeUnload(true));
+    let armedAtNavigation: boolean | undefined;
+    mockNavigateTo.mockImplementationOnce(() => {
+      armedAtNavigation = leavePromptArmed();
+    });
+    render(<SliceAdder {...defaultProps} editMode />, {
+      store: editorStore({ id: 7 }),
+    });
+    fireEvent.click(screen.getByText('Create new chart'));
+    expect(mockNavigateTo).toHaveBeenCalledWith('/chart/add?zeta_draft=d7', {
+      assign: true,
+    });
+    expect(armedAtNavigation).toBe(false);
+    expect(readDraft('d7')).toMatchObject({
+      dashboardId: 7,
+      title: 'Edited title',
+    });
+    headerPrompt.unmount();
+    sessionStorage.clear();
   });
 
-  test('a stored dashboard shows no save-first note', () => {
-    renderSliceAdder(defaultProps);
+  test('a dashboard not stored yet can create a chart for itself too', () => {
+    render(<SliceAdder {...defaultProps} dashboardId={0} editMode />, {
+      store: editorStore({ id: 0, isNew: true, uuid: 'u-1' }),
+    });
+    const createButton = screen.getByText('Create new chart').closest('button');
+    expect(createButton).toBeEnabled();
+    expect(createButton).not.toHaveAttribute('title');
     expect(
       screen.queryByText('Save the dashboard first to create a chart for it'),
     ).not.toBeInTheDocument();
-  });
-
-  test('opens new chart in new tab when create new chart is clicked', () => {
-    const windowSpy = jest.spyOn(window, 'open').mockImplementation();
-    renderSliceAdder();
-    const createButton = screen.getByText('Create new chart');
-    fireEvent.click(createButton);
-    expect(windowSpy).toHaveBeenCalledWith(
-      '/chart/add?dashboard_id=7',
-      '_blank',
-      'noopener noreferrer',
-    );
-    windowSpy.mockRestore();
+    fireEvent.click(createButton!);
+    expect(mockNavigateTo).toHaveBeenCalledWith('/chart/add?zeta_draft=u-1', {
+      assign: true,
+    });
+    sessionStorage.clear();
   });
 
   // eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
