@@ -253,9 +253,9 @@ export const DrillBySubmenu = ({
   let tooltip: ReactNode;
 
   if (!handlesDimensionContextMenu) {
-    tooltip = t('Drill by is not yet supported for this chart type');
+    tooltip = t('Break down is not yet supported for this chart type');
   } else if (!hasDrillBy) {
-    tooltip = t('Drill by is not available for this data point');
+    tooltip = t('Break down is not available for this data point');
   }
 
   if (
@@ -417,7 +417,7 @@ export const DrillBySubmenu = ({
       `}
       onClick={() => !isDisabled && setPopoverOpen(!popoverOpen)}
     >
-      <span>{t('Drill by')}</span>
+      <span>{t('Break down by')}</span>
       {isDisabled ? (
         <MenuItemTooltip title={tooltip} />
       ) : (

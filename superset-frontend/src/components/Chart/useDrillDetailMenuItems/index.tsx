@@ -44,21 +44,22 @@ import { MenuItemTooltip } from '../DisabledMenuItemTooltip';
 import { TruncatedMenuLabel } from '../MenuItemWithTruncation';
 import { Dataset } from '../types';
 
-const DRILL_TO_DETAIL = t('Drill to detail');
-const DRILL_TO_DETAIL_BY = t('Drill to detail by');
+// ZetaIQ (demo review 2026-12-02): plain words for the chart menu.
+const DRILL_TO_DETAIL = t('Show raw records');
+const DRILL_TO_DETAIL_BY = t('Show raw records for');
 const DISABLED_REASONS = {
   DATABASE: t(
-    'Drill to detail is disabled for this database. Change the database settings to enable it.',
+    'Raw records are turned off for this database. Change the database settings to turn them on.',
   ),
-  DATASOURCE: t('Drill to detail is not available for this datasource type.'),
+  DATASOURCE: t('Raw records are not available for this data source type.'),
   NO_AGGREGATIONS: t(
-    'Drill to detail is disabled because this chart does not group data by dimension value.',
+    'Raw records need a chart that groups data by a value; this one does not.',
   ),
   NO_FILTERS: t(
-    'Right-click on a dimension value to drill to detail by that value.',
+    'Right-click a value in the chart to see its raw records.',
   ),
   NOT_SUPPORTED: t(
-    'Drill to detail by value is not yet supported for this chart type.',
+    'Raw records for one value are not yet supported for this chart type.',
   ),
 };
 

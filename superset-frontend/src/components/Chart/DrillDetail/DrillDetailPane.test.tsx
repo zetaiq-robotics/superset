@@ -221,7 +221,7 @@ test('should render the error', async () => {
   // preserved (via the shared PreformattedErrorDescription).
   expect(await screen.findByRole('alert')).toBeVisible();
   expect(
-    await screen.findByText('Failed to load drill-to-detail rows'),
+    await screen.findByText('Could not load the raw records'),
   ).toBeVisible();
   const errorDescription = screen.getByText(
     'Error: Something went wrong Please retry',

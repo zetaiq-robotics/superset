@@ -372,7 +372,7 @@ export default function DrillDetailPane({
         <Alert
           type="error"
           showIcon
-          message={t('Failed to load drill-to-detail rows')}
+          message={t('Could not load the raw records')}
           description={
             <PreformattedErrorDescription>
               {responseError}

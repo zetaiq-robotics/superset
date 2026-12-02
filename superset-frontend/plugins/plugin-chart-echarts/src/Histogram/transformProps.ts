@@ -137,11 +137,7 @@ export default function transformProps(
           ),
         );
       }
-      const totalRow = ['Total', yAxisFormatter.format(total)];
-      if (!normalize) {
-        totalRow.push(percentFormatter.format(1));
-      }
-      rows.push(totalRow);
+      // ZetaIQ (demo review 2026-12-02): no Total row in a tooltip.
     }
     return tooltipHtml(rows, title, focusedSeries);
   };

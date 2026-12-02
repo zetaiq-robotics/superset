@@ -520,8 +520,8 @@ export default function DrillByModal({
       `}
       show
       onHide={onHideModal ?? (() => null)}
-      name={t('Drill by: %s', chartName)}
-      title={t('Drill by: %s', chartName)}
+      name={t('Break down: %s', chartName)}
+      title={t('Break down: %s', chartName)}
       footer={<ModalFooter formData={drilledFormData} />}
       responsive
       resizable

@@ -98,7 +98,7 @@ const renderSubmenu = ({
   );
 
 const expectDrillByDisabled = async (tooltipContent: string) => {
-  const drillByButton = screen.getByRole('button', { name: /drill by/i });
+  const drillByButton = screen.getByRole('button', { name: /break down by/i });
   expect(drillByButton).toBeInTheDocument();
   expect(drillByButton).toBeVisible();
   expect(drillByButton).toHaveAttribute('tabindex', '-1');
@@ -111,7 +111,7 @@ const expectDrillByDisabled = async (tooltipContent: string) => {
 };
 
 const expectDrillByEnabled = async () => {
-  const drillByButton = screen.getByRole('button', { name: /drill by/i });
+  const drillByButton = screen.getByRole('button', { name: /break down by/i });
   expect(drillByButton).toBeInTheDocument();
   expect(drillByButton).not.toHaveAttribute('tabindex', '-1');
 
@@ -143,7 +143,7 @@ test('render disabled menu item for unsupported chart', async () => {
     formData: { ...defaultFormData, viz_type: 'unsupported_viz' },
   });
   await expectDrillByDisabled(
-    'Drill by is not yet supported for this chart type',
+    'Break down is not yet supported for this chart type',
   );
 });
 

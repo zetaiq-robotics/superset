@@ -340,20 +340,6 @@ const tooltipSortByMetricControl: ControlSetItem = {
   },
 };
 
-const tooltipTotalControl: ControlSetItem = {
-  name: 'showTooltipTotal',
-  config: {
-    type: 'CheckboxControl',
-    label: t('Show total'),
-    renderTrigger: true,
-    default: true,
-    description: t('Whether to display the total value in the tooltip'),
-    visibility: ({ controls, form_data }: ControlPanelsContainerProps) =>
-      Boolean(controls?.rich_tooltip?.value) &&
-      form_data.viz_type !== VizType.MixedTimeseries,
-  },
-};
-
 const tooltipPercentageControl: ControlSetItem = {
   name: 'showTooltipPercentage',
   config: {
@@ -393,7 +379,6 @@ const tooltipTruncationControl: ControlSetItem = {
 export const richTooltipSection: ControlSetRow[] = [
   [<ControlSubSectionHeader>{t('Tooltip')}</ControlSubSectionHeader>],
   [richTooltipControl],
-  [tooltipTotalControl],
   [tooltipPercentageControl],
   [tooltipSortByMetricControl],
   [tooltipTimeFormatControl],

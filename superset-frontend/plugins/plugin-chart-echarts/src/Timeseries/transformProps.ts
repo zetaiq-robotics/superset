@@ -31,6 +31,7 @@ import {
   DTTM_ALIAS,
   ensureIsArray,
   tooltipHtml,
+  swatch,
   truncateLabel,
   getCustomFormatter,
   getMetricLabel,
@@ -230,43 +231,18 @@ const visibleSymbols = [
   'pin',
 ] as const;
 
+// ZetaIQ (live check 2026-12-02): a glyph in the series colour, which sanitizeHtml keeps (a sized, filled span
+// loses display/width/height/background there and showed nothing).
+const SYMBOL_GLYPHS: Record<string, string> = {
+  rect: '■',
+  roundRect: '■',
+  triangle: '▲',
+  diamond: '◆',
+  pin: '◆',
+};
+
 function getSymbolMarker(symbol: string, color: string) {
-  const size = 10;
-  switch (symbol) {
-    case 'circle':
-      return `<span style="
-        display:inline-block;width:${size}px;height:${size}px;
-        border-radius:50%;background:${color};margin-right:5px"></span>`;
-    case 'rect':
-      return `<span style="
-        display:inline-block;width:${size}px;height:${size}px;
-        background:${color};margin-right:5px"></span>`;
-    case 'roundRect':
-      return `<span style="
-        display:inline-block;width:${size}px;height:${size}px;border-radius:2px;
-        background:${color};margin-right:5px"></span>`;
-    case 'triangle':
-      return `<span style="
-        display:inline-block;width:0;height:0;
-        border-left:${size / 2}px solid transparent;
-        border-right:${size / 2}px solid transparent;
-        border-bottom:${size}px solid ${color};
-        margin-right:5px"></span>`;
-    case 'diamond':
-      return `<span style="
-        display:inline-block;width:${size - 2}px;height:${size - 2}px;
-        background:${color};transform: rotate(45deg) translateX(1px) translateY(-1px);
-        margin-right:5px"></span>`;
-    case 'pin':
-      return `<span style="
-        display:inline-block;width:${size - 2}px;height:${size - 2}px;
-        background:${color};transform: rotate(45deg) translateX(1px) translateY(-1px);
-        border-radius:50%;border-bottom-right-radius:0;margin-right:5px"></span>`;
-    default:
-      return `<span style="
-        display:inline-block;width:${size}px;height:${size}px;
-        border-radius:50%;background:${color};margin-right:5px"></span>`;
-  }
+  return swatch(color, SYMBOL_GLYPHS[symbol] ?? '●');
 }
 
 /**
@@ -392,7 +368,6 @@ export default function transformProps(
     stack,
     tooltipTimeFormat,
     tooltipSortByMetric,
-    showTooltipTotal,
     showTooltipPercentage,
     tooltipTruncation,
     truncateXAxis,
@@ -1740,12 +1715,6 @@ export default function transformProps(
               ) ??
               defaultFormatter);
 
-        // The total row aggregates every series, so it keeps the chart-level
-        // formatter rather than any single metric's format.
-        const formatter = forcePercentFormatter
-          ? percentFormatter
-          : (getCustomFormatter(customFormatters, metrics) ?? defaultFormatter);
-
         const rows: string[][] = [];
         const total = Object.values(filteredForecastValues).reduce(
           (acc, value) =>
@@ -1801,13 +1770,8 @@ export default function transformProps(
             focusedRow = rows.length - focusedRow - 1;
           }
         }
-        if (allowTotal && showTooltipTotal) {
-          const totalRow = ['Total', formatter.format(total)];
-          if (showPercentage) {
-            totalRow.push(percentFormatter.format(1));
-          }
-          rows.push(totalRow);
-        }
+        // ZetaIQ (demo review 2026-12-02): no Total row; a sum across fleets, percentiles or devices
+        // reads as a real value. showTooltipTotal in saved charts is ignored.
         return tooltipHtml(
           rows,
           truncateLabel(tooltipFormatter(xValue), tooltipTruncation),

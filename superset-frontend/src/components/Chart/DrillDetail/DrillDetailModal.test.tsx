@@ -78,12 +78,12 @@ const renderModal = async (overrideState: Record<string, any> = {}) => {
   });
 
   userEvent.click(screen.getByRole('button', { name: 'Show modal' }));
-  await screen.findByRole('dialog', { name: `Drill to detail: ${chartName}` });
+  await screen.findByRole('dialog', { name: `Raw records: ${chartName}` });
 };
 
 test('should render the title', async () => {
   await renderModal();
-  expect(screen.getByText(`Drill to detail: ${chartName}`)).toBeInTheDocument();
+  expect(screen.getByText(`Raw records: ${chartName}`)).toBeInTheDocument();
 });
 
 test('should render the button', async () => {

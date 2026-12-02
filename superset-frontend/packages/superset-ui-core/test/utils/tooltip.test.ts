@@ -25,6 +25,8 @@ import {
 
 const TITLE_STYLE =
   'style="font-weight: 700;max-width:300px;overflow:hidden;text-overflow:ellipsis;"';
+const DIVIDER_STYLE =
+  'style="padding-bottom:4px;margin-bottom:4px;border-style:none none solid none;border-width:0 0 1px 0;border-color:rgba(128,128,128,0.35);"';
 const TR_STYLE = 'style="opacity:0.8;"';
 const TR_FOCUS_STYLE = 'style="font-weight:700;"';
 const TD_TEXT_STYLE =
@@ -47,7 +49,7 @@ test('should return a table with the given data', () => {
   const expectedHtml = removeWhitespaces(
     sanitizeHtml(`
     <div>
-        <span ${TITLE_STYLE}>Title</span>
+        <div ${DIVIDER_STYLE}><span ${TITLE_STYLE}>Title</span></div>
         <table>
             <tr ${TR_STYLE}>
                 <td ${TD_TEXT_STYLE}>a</td>
@@ -72,7 +74,7 @@ test('should return a table with the given data and a focused row', () => {
   const expectedHtml = removeWhitespaces(
     sanitizeHtml(`
     <div>
-        <span ${TITLE_STYLE}>Title</span>
+        <div ${DIVIDER_STYLE}><span ${TITLE_STYLE}>Title</span></div>
         <table>
             <tr ${TR_STYLE}>
                 <td ${TD_TEXT_STYLE}>a</td>
@@ -96,7 +98,7 @@ test('should return a table with no data', () => {
   const expectedHtml = removeWhitespaces(
     sanitizeHtml(`
     <div>
-        <span ${TITLE_STYLE}>Title</span>
+        <div ${DIVIDER_STYLE}><span ${TITLE_STYLE}>Title</span></div>
         <table>
             <tr><td>No data</td></tr>
         </table>
@@ -139,7 +141,7 @@ test('should sanitize HTML input', () => {
   const expectedHtml = removeWhitespaces(
     sanitizeHtml(`
     <div>
-        <span ${TITLE_STYLE}>Titlealert("message");</span>
+        <div ${DIVIDER_STYLE}><span ${TITLE_STYLE}>Titlealert("message");</span></div>
         <table>
             <tr ${TR_STYLE}>
                 <td ${TD_TEXT_STYLE}><b>B message</b></td>
@@ -271,4 +273,36 @@ describe('tooltipHtml truncation modes', () => {
       );
     });
   });
+});
+
+// ZetaIQ (demo review 2026-12-02): the hovered time on top, a thin divider under it, the series below.
+test('the title sits above a divider', () => {
+  const html = tooltipHtml(data, 'Title');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const head = doc.querySelector('div > div') as HTMLElement;
+  expect(head.textContent).toBe('Title');
+  expect(head.style.borderBottomStyle).toBe('solid');
+  expect(head.style.borderBottomWidth).toBe('1px');
+  expect(head.style.borderTopStyle).toBe('none');
+  expect(head.nextElementSibling?.tagName).toBe('TABLE');
+});
+
+test('no title, no divider', () => {
+  const doc = new DOMParser().parseFromString(tooltipHtml(data), 'text/html');
+  expect(doc.querySelector('div > div')).toBeNull();
+});
+
+// ZetaIQ (live check 2026-12-02): sanitizeHtml drops display/width/height/background, so ECharts' series marker
+// (an empty sized span) rendered as nothing and no tooltip row showed its colour. It is drawn as a coloured glyph.
+test("a series marker survives sanitising as a coloured glyph", () => {
+  const marker =
+    '<span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;background-color:#ff8800;"></span>';
+  const doc = new DOMParser().parseFromString(
+    tooltipHtml([[`${marker}fleet A`, '12']]),
+    'text/html',
+  );
+  const swatch = doc.querySelector('td span') as HTMLElement;
+  expect(swatch.textContent).toBe('●');
+  expect(swatch.style.color).toBe('rgb(255, 136, 0)');
+  expect(doc.querySelector('td')?.textContent).toBe('●fleet A');
 });

@@ -189,7 +189,7 @@ test('tooltip is restored when user selects a menu item', async () => {
     expect(screen.getByTestId('chart-context-menu')).toBeInTheDocument();
   });
 
-  const menuItem = screen.getByText('Drill to detail');
+  const menuItem = screen.getByText('Show raw records');
   userEvent.click(menuItem);
 
   await waitFor(() => {
