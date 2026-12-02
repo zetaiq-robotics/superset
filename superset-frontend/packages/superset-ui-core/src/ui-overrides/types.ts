@@ -301,6 +301,8 @@ export interface ExploreSaveFolderProps {
   dashboardIds: number[];
   /** The name of a new dashboard being created with the chart, if any. */
   newDashboardName: string | null;
+  /** The folder of a dashboard not stored yet that the chart is made for (its edit's draft). */
+  dashboardPath?: string | null;
   /**
    * Called on every change: the folder for a chart the save creates, the folder for a new dashboard,
    * and whether both are valid. Save waits for `valid`; the folders travel as X-Zeta-Path

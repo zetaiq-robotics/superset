@@ -20,6 +20,8 @@
  * an `explore.save.folder` extension picks the folders the save creates things in.
  * Modified by ZetaIQ: an overwrite sends If-Match and a 412 offers a copy or Overwrite;
  * adding to a dashboard retries once on a 412.
+ * Modified by ZetaIQ: a chart made from a dashboard being edited (?zeta_draft) is recorded in the
+ * edit's draft, not linked; the dashboard's own Save attaches it.
  */
 /* eslint camelcase: 0 */
 import {
@@ -85,6 +87,11 @@ import {
   StaleSummary,
 } from 'src/dashboard/live/changeSummary';
 import { StaleSaveModal } from 'src/dashboard/components/StaleSaveModal';
+import {
+  pageDraft,
+  pageDraftKey,
+  recordCreatedChart,
+} from 'src/dashboard/util/editDraft';
 
 // Session storage key for recent dashboard
 const SK_DASHBOARD_ID = 'save_chart_recent_dashboard';
@@ -261,6 +268,11 @@ const SaveModal = ({
   const dispatch = useDispatch();
   const history = useHistory();
   const theme = useTheme();
+  // ZetaIQ: made from a dashboard being edited (?zeta_draft): the chart is attached by that
+  // dashboard's own Save, so nothing here links it; the draft records it and Save & go returns to
+  // the edit. A param without its draft (another tab) saves with no dashboard.
+  const fromDraft = useMemo(() => pageDraftKey() !== null, []);
+  const draft = useMemo(() => pageDraft(), []);
 
   const canOverwriteSlice = useCallback(
     (): boolean =>
@@ -393,6 +405,7 @@ const SaveModal = ({
 
   useEffect(() => {
     const initializeDashboard = async () => {
+      if (fromDraft) return;
       let dashboardId = dashboardIdProp;
       if (!dashboardId) {
         let lastDashboard = null;
@@ -454,6 +467,7 @@ const SaveModal = ({
     };
     initializeDashboard();
   }, [
+    fromDraft,
     dashboardIdProp,
     user,
     metadata,
@@ -680,6 +694,16 @@ const SaveModal = ({
           }
         }
 
+        if (draft) {
+          // made for the dashboard being edited; an overwrite is of a chart recorded already, or not its own
+          if (saveAction !== 'overwrite') recordCreatedChart(draft.key, value.id);
+          if (gotodash) {
+            dispatch(removeChartState(value.id));
+            history.push(draft.returnPath);
+            return;
+          }
+        }
+
         try {
           if (dashboardResult) {
             sessionStorage.setItem(SK_DASHBOARD_ID, `${dashboardResult.id}`);
@@ -739,6 +763,7 @@ const SaveModal = ({
       folder,
       history,
       onHide,
+      draft,
     ],
   );
 
@@ -940,13 +965,13 @@ const SaveModal = ({
       >
         {/* Modified by ZetaIQ: opened from a dashboard, the chart is saved there only. */}
         <AsyncSelect
-          allowClear={!dashboardIdProp}
-          allowNewOptions={!dashboardIdProp}
-          disabled={!!dashboardIdProp}
+          allowClear={!dashboardIdProp && !draft}
+          allowNewOptions={!dashboardIdProp && !draft}
+          disabled={!!dashboardIdProp || !!draft}
           ariaLabel={t('Select a dashboard')}
           options={loadDashboards}
           onChange={onDashboardChange}
-          value={dashboard}
+          value={draft ? { label: draft.title, value: draft.key } : dashboard}
           placeholder={
             <div>
               <b>{t('Select')}</b>
@@ -985,8 +1010,15 @@ const SaveModal = ({
           sourceChartId={
             action === ChartStatusType.saveas ? (slice?.slice_id ?? null) : null
           }
-          dashboardIds={chosenDashboardIds}
+          dashboardIds={
+            draft
+              ? draft.dashboardId
+                ? [draft.dashboardId]
+                : []
+              : chosenDashboardIds
+          }
           newDashboardName={isNewDashboard() ? (dashboard?.label ?? null) : null}
+          dashboardPath={draft?.folder ?? null}
           onChange={onFolderChange}
         />
       )}
@@ -1018,7 +1050,7 @@ const SaveModal = ({
         disabled={
           isLoading ||
           !newSliceName ||
-          !dashboard ||
+          !(dashboard || draft) ||
           !folder.valid ||
           (datasource?.type !== DatasourceType.Table && !datasetName)
         }

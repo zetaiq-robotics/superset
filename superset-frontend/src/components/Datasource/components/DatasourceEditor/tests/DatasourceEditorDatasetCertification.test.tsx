@@ -45,32 +45,40 @@ afterEach(async () => {
   fetchMock.clearHistory().removeRoutes();
 });
 
-test('a trailing Basic edit keeps pending Certification fields', async () => {
+// ZetaIQ: certification is not used, so the Settings tab offers none. A dataset
+// certified before keeps it: no edit here sets dataset_certification_changed,
+// so DatasourceModal leaves extra.certification as it is.
+test('the Settings tab offers no certification', async () => {
   const testProps = createProps();
-  const extra = '{ "custom_key": true }';
+  fastRender(testProps);
+  await dismissDatasourceWarning();
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
+
+  expect(await screen.findByText('Default URL')).toBeInTheDocument();
+  expect(screen.queryByText('Certification')).not.toBeInTheDocument();
+  expect(screen.queryByPlaceholderText('Certified by')).not.toBeInTheDocument();
+  expect(
+    screen.queryByPlaceholderText('Certification details'),
+  ).not.toBeInTheDocument();
+});
+
+test('a Settings edit leaves an existing certification as it is', async () => {
+  const testProps = createProps();
+  const extra =
+    '{"certification":{"certified_by":"Data Team","details":"Reviewed"}}';
   testProps.datasource.extra = extra;
   fastRender(testProps);
   await dismissDatasourceWarning();
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
 
-  const defaultUrlLabel = await screen.findByText('Default URL');
-  const defaultUrl = defaultUrlLabel
+  const defaultUrl = (await screen.findByText('Default URL'))
     .closest('.ant-form-item')
     ?.querySelector('input');
   expect(defaultUrl).not.toBeNull();
-  const certifiedBy = await screen.findByPlaceholderText('Certified by');
-  const certificationDetails = screen.getByPlaceholderText(
-    'Certification details',
-  );
 
   jest.useFakeTimers();
-  fireEvent.change(certifiedBy, {
-    target: { value: 'Data Team' },
-  });
-  fireEvent.change(certificationDetails, {
-    target: { value: 'Reviewed for production' },
-  });
   fireEvent.change(defaultUrl as HTMLInputElement, {
     target: { value: '/dashboard/7/' },
   });
@@ -81,29 +89,10 @@ test('a trailing Basic edit keeps pending Certification fields', async () => {
 
   await waitFor(() => {
     const { calls } = testProps.onChange.mock;
-    expect(calls[calls.length - 1]?.[0]).toEqual(
-      expect.objectContaining({
-        default_endpoint: '/dashboard/7/',
-        certified_by: 'Data Team',
-        certification_details: 'Reviewed for production',
-        dataset_certification_changed: true,
-        extra,
-      }),
+    const last = calls[calls.length - 1]?.[0];
+    expect(last).toEqual(
+      expect.objectContaining({ default_endpoint: '/dashboard/7/', extra }),
     );
+    expect(last?.dataset_certification_changed).toBeFalsy();
   });
-});
-
-test('malformed Extra disables dataset certification controls', async () => {
-  const testProps = createProps();
-  testProps.datasource.extra = '{"custom_key":';
-  fastRender(testProps);
-  await dismissDatasourceWarning();
-
-  await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
-
-  expect(await screen.findByPlaceholderText('Certified by')).toBeDisabled();
-  expect(screen.getByPlaceholderText('Certification details')).toBeDisabled();
-  expect(
-    screen.getAllByText('Fix the Extra JSON to edit certification'),
-  ).toHaveLength(2);
 });

@@ -27,6 +27,12 @@ import {
 import { waitFor } from 'spec/helpers/testing-library';
 import { renderHook } from '@testing-library/react';
 import { useBeforeUnload } from 'src/hooks/useBeforeUnload';
+import {
+  chartIdsOf,
+  clearDraft,
+  readDraft,
+  saveDraft,
+} from 'src/dashboard/util/editDraft';
 import { logging } from '@apache-superset/core/utils';
 
 import {
@@ -1607,5 +1613,107 @@ test('the first Save of a new dashboard leaves for it without a prompt', async (
   expect(armedAtNavigation).toBe(false);
   armUnsavedChangesPrompt(false);
   headerPrompt.unmount();
+  post.mockRestore();
+});
+
+// ZetaIQ: charts made from the edit (src/dashboard/util/editDraft) are linked by the Save's
+// positions; the ones taken off the layout before the Save are deleted, and the draft goes.
+const withPageDraft = (createdChartIds: number[], key = 'd1') => {
+  window.history.replaceState(
+    null,
+    '',
+    `/superset/dashboard/1/?edit=true&zeta_draft=${key}`,
+  );
+  saveDraft({
+    key,
+    dashboardId: key === 'd1' ? 1 : 0,
+    title: 'Edited',
+    folder: null,
+    layout: {},
+    info: {},
+    base: null,
+    returnPath: '',
+    createdChartIds,
+    pendingChartIds: [],
+  });
+};
+const withPositions = {
+  ...mockDashboardData,
+  metadata: { positions: mockDashboardData.positions },
+};
+
+test('a Save links the charts made from the edit and deletes the ones taken off it', async () => {
+  const stubs = stubWrites('a', 'b');
+  const del = jest
+    .spyOn(SupersetClient, 'delete')
+    .mockResolvedValue({} as any);
+  withPageDraft([18, 999]); // 18 is on the layout, 999 was taken off
+  const { dispatch, getState } = liveStore({ base: 'a', latest: 'a' });
+
+  await saveDashboardRequest(
+    withPositions,
+    1,
+    SAVE_TYPE_OVERWRITE,
+  )(dispatch, getState);
+
+  const sent = JSON.parse(
+    JSON.parse(stubs.put.mock.calls[0][0].body).json_metadata,
+  );
+  expect(chartIdsOf(sent.positions)).toContain(18);
+  await waitFor(() =>
+    expect(del).toHaveBeenCalledWith({ endpoint: '/api/v1/chart/?q=!(999)' }),
+  );
+  expect(readDraft('d1')).toBeNull();
+  del.mockRestore();
+  stubs.restore();
+});
+
+test('a Save refused as stale keeps the draft for the next try', async () => {
+  const stubs = stubWrites('a', 'b');
+  stubs.put.mockRejectedValueOnce(new Response('{}', { status: 412 }));
+  const del = jest.spyOn(SupersetClient, 'delete');
+  withPageDraft([999]);
+  const { dispatch, getState } = liveStore({ base: 'a', latest: 'a' });
+
+  await saveDashboardRequest(
+    withPositions,
+    1,
+    SAVE_TYPE_OVERWRITE,
+  )(dispatch, getState);
+
+  expect(readDraft('d1')?.createdChartIds).toEqual([999]);
+  expect(del).not.toHaveBeenCalled();
+  clearDraft('d1');
+  del.mockRestore();
+  stubs.restore();
+});
+
+test('the first Save of a new dashboard settles its draft before it leaves', async () => {
+  const post = jest
+    .spyOn(SupersetClient, 'post')
+    .mockResolvedValue({ json: { id: 42 } } as any);
+  const del = jest
+    .spyOn(SupersetClient, 'delete')
+    .mockResolvedValue({} as any);
+  withPageDraft([18, 999], 'u-9');
+  let deletesAtNavigation: number | undefined;
+  mockNavigateTo.mockImplementationOnce(() => {
+    deletesAtNavigation = del.mock.calls.length;
+  });
+  const { dispatch, getState } = liveStore({ base: null, latest: null });
+
+  await saveDashboardRequest(
+    { ...withPositions, zetaPath: 'QA', uuid: 'u-9' },
+    NEW_DASHBOARD_ID,
+    SAVE_TYPE_OVERWRITE,
+  )(dispatch, getState);
+
+  const sent = JSON.parse(post.mock.calls[0][0].jsonPayload.json_metadata);
+  expect(chartIdsOf(sent.positions)).toContain(18);
+  expect(del).toHaveBeenCalledWith({ endpoint: '/api/v1/chart/?q=!(999)' });
+  // a page load would have cancelled the delete
+  expect(deletesAtNavigation).toBe(1);
+  expect(readDraft('u-9')).toBeNull();
+  del.mockRestore();
   post.mockRestore();
 });

@@ -303,7 +303,13 @@ const DashboardContainer: FC<DashboardContainerProps> = ({ topLevelTabs }) => {
     const labelsColorMap = getLabelsColorMap();
     labelsColorMap.source = LabelsColorMapSource.Dashboard;
 
-    if (dashboardInfo?.id && !dashboardLabelsColorInitiated) {
+    // Modified by ZetaIQ: a dashboard not stored yet has id 0 (NEW_DASHBOARD_ID); its colors start from its
+    // metadata too, or the grid (gated on them) never renders and nothing can be dropped on it.
+    if (
+      dashboardInfo?.id !== undefined &&
+      dashboardInfo?.id !== null &&
+      !dashboardLabelsColorInitiated
+    ) {
       dispatch(applyDashboardLabelsColorOnLoad(dashboardInfo.metadata));
       // apply labels color as dictated by stored metadata (if any)
       setColorInitializedDashboardId(dashboardInfo.id);

@@ -37,7 +37,6 @@ import { Link, useHistory } from 'react-router-dom';
 import rison from 'rison';
 import {
   createFetchRelated,
-  createFetchDistinct,
   createFetchEditors,
   createErrorHandler,
 } from 'src/views/CRUD/utils';
@@ -432,7 +431,6 @@ const DatasetList: FunctionComponent<DatasetListProps> = ({
     [],
   );
 
-  const canReadLayer = findPermission('can_read', 'SemanticLayer', user?.roles);
 
   const currentSourceFilter = useMemo(() => {
     const sourceTypeFilter = lastFetchConfig?.filters.find(
@@ -448,69 +446,6 @@ const DatasetList: FunctionComponent<DatasetListProps> = ({
     return (sourceTypeFilter?.value as string | undefined) ?? '';
   }, [lastFetchConfig]);
 
-  /**
-   * Fetches "Data connection" filter options — a combined list of databases
-   * and semantic layers.
-   *
-   * Semantic layer values are prefixed with "sl:" so that fetchData can tell
-   * them apart from integer database IDs and route to the correct API filter.
-   */
-  const fetchConnectionOptions = useCallback(
-    async (filterValue = '', page: number, pageSize: number) => {
-      const showDatabases = currentSourceFilter !== 'semantic_layer';
-      const showSemanticLayers =
-        isFeatureEnabled(SEMANTIC_LAYERS_FLAG) &&
-        canReadLayer &&
-        currentSourceFilter !== 'database';
-
-      const [dbResult, slResult] = await Promise.all([
-        showDatabases
-          ? createFetchRelated(
-              'dataset',
-              'database',
-              createErrorHandler(errMsg =>
-                t(
-                  'An error occurred while fetching %s: %s',
-                  datasetsLabelLower(),
-                  errMsg,
-                ),
-              ),
-            )(filterValue, page, pageSize)
-          : Promise.resolve({ data: [], totalCount: 0 }),
-        showSemanticLayers
-          ? SupersetClient.get({
-              endpoint: `/api/v1/semantic_layer/?q=${rison.encode_uri({
-                ...(filterValue
-                  ? {
-                      filters: [{ col: 'name', opr: 'ct', value: filterValue }],
-                    }
-                  : {}),
-                page: 0,
-                page_size: 100,
-              })}`,
-            })
-              .then(({ json = {} }) => ({
-                data: (json?.result ?? []).map(
-                  (layer: { uuid: string; name: string }) => ({
-                    label: layer.name,
-                    // "sl:" prefix distinguishes semantic layers from DB integer IDs
-                    value: `sl:${layer.uuid}`,
-                  }),
-                ),
-                totalCount: json?.count ?? 0,
-              }))
-              .catch(() => ({ data: [], totalCount: 0 }))
-          : Promise.resolve({ data: [], totalCount: 0 }),
-      ]);
-
-      return {
-        // Semantic layers first, then databases
-        data: [...slResult.data, ...dbResult.data],
-        totalCount: slResult.totalCount + dbResult.totalCount,
-      };
-    },
-    [currentSourceFilter, canReadLayer],
-  );
 
   const fetchData = useCallback(
     (config: ListViewFetchDataConfig) => {
@@ -1213,38 +1148,7 @@ const DatasetList: FunctionComponent<DatasetListProps> = ({
               ],
             },
           ]),
-      {
-        Header: databaseLabel(),
-        key: 'database',
-        id: 'database',
-        input: 'select' as const,
-        operator: FilterOperator.RelationOneMany,
-        unfilteredLabel: 'All',
-        fetchSelects: fetchConnectionOptions,
-        paginate: true,
-        popupStyle: { minWidth: WIDER_DROPDOWN_WIDTH },
-        onFilterUpdate: (option?: FilterSelectOption) => {
-          currentConnectionFilter.current = option?.value;
-          cascadeClear('connection', option?.value);
-        },
-      },
-      {
-        Header: t('Schema'),
-        key: 'schema',
-        id: 'schema',
-        input: 'select',
-        operator: FilterOperator.Equals,
-        unfilteredLabel: 'All',
-        fetchSelects: createFetchDistinct(
-          'dataset',
-          'schema',
-          createErrorHandler(errMsg =>
-            t('An error occurred while fetching schema values: %s', errMsg),
-          ),
-        ),
-        paginate: true,
-        popupStyle: { minWidth: WIDER_DROPDOWN_WIDTH },
-      },
+      // ZetaIQ: no Database or Schema filter (each tenant has one database and one schema)
       {
         Header: t('Editor'),
         key: 'editor',
@@ -1266,19 +1170,7 @@ const DatasetList: FunctionComponent<DatasetListProps> = ({
         paginate: true,
         popupStyle: { minWidth: WIDER_DROPDOWN_WIDTH },
       },
-      {
-        Header: t('Certified'),
-        key: 'certified',
-        id: 'id',
-        urlDisplay: 'certified',
-        input: 'select',
-        operator: FilterOperator.DatasetIsCertified,
-        unfilteredLabel: t('Any'),
-        selects: [
-          { label: t('Yes'), value: true },
-          { label: t('No'), value: false },
-        ],
-      },
+      // ZetaIQ: no Certified filter (certification is not used)
       {
         Header: t('Modified by'),
         key: 'changed_by',

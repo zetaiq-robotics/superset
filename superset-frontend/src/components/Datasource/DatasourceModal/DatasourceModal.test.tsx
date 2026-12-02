@@ -152,36 +152,34 @@ describe('DatasourceModal', () => {
     expect(JSON.parse(putCall?.options?.body as string).editors).toEqual([1]);
   });
 
-  test('saves dataset certification from Settings without dropping Extra metadata', async () => {
+  // ZetaIQ: certification is not used, so Settings offers none, and a save keeps
+  // a dataset's existing certification exactly as it was.
+  test('a save keeps an existing certification and the rest of Extra', async () => {
     cleanup();
+    const extra = {
+      custom_key: { enabled: true },
+      warning_markdown: 'Use only finalized records',
+      certification: { certified_by: 'Data Team', details: 'Reviewed' },
+    };
     renderAndWait({
       ...mockedProps,
       datasource: {
         ...mockedProps.datasource,
-        extra: JSON.stringify({
-          custom_key: { enabled: true },
-          warning_markdown: 'Use only finalized records',
-        }),
+        extra: JSON.stringify(extra),
       } as typeof mockedProps.datasource & { extra: string },
     });
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
 
-    const defaultUrlLabel = await screen.findByText('Default URL');
-    const defaultUrl = defaultUrlLabel
+    const defaultUrl = (await screen.findByText('Default URL'))
       .closest('.ant-form-item')
       ?.querySelector('input');
     expect(defaultUrl).not.toBeNull();
-    const certifiedBy = await screen.findByPlaceholderText('Certified by');
-    const details = screen.getByPlaceholderText('Certification details');
+    expect(screen.queryByPlaceholderText('Certified by')).not.toBeInTheDocument();
 
     jest.useFakeTimers();
     fireEvent.change(defaultUrl as HTMLInputElement, {
       target: { value: '/dashboard/7/' },
-    });
-    fireEvent.change(certifiedBy, { target: { value: 'E2E Team' } });
-    fireEvent.change(details, {
-      target: { value: 'Reviewed for production' },
     });
     act(() => {
       jest.advanceTimersByTime(Constants.FAST_DEBOUNCE);
@@ -203,40 +201,8 @@ describe('DatasourceModal', () => {
 
       const payload = JSON.parse(putCall?.options?.body as string);
       expect(payload.default_endpoint).toBe('/dashboard/7/');
-      expect(JSON.parse(payload.extra)).toEqual({
-        custom_key: { enabled: true },
-        warning_markdown: 'Use only finalized records',
-        certification: {
-          certified_by: 'E2E Team',
-          details: 'Reviewed for production',
-        },
-      });
+      expect(JSON.parse(payload.extra)).toEqual(extra);
     });
-  });
-
-  test('shows existing dataset certification in Settings', async () => {
-    cleanup();
-    renderAndWait({
-      ...mockedProps,
-      datasource: {
-        ...mockedProps.datasource,
-        extra: JSON.stringify({
-          certification: {
-            certified_by: 'Data Platform Team',
-            details: 'Source of truth',
-          },
-        }),
-      } as typeof mockedProps.datasource & { extra: string },
-    });
-
-    await userEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
-
-    expect(await screen.findByPlaceholderText('Certified by')).toHaveValue(
-      'Data Platform Team',
-    );
-    expect(screen.getByPlaceholderText('Certification details')).toHaveValue(
-      'Source of truth',
-    );
   });
 
   test('should render error dialog', async () => {

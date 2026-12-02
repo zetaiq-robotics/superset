@@ -22,6 +22,8 @@
  * badge's state, and "no longer available" in place of a gone dashboard
  * (once any unsaved edits are discarded).
  * Modified by ZetaIQ: says why the dashboard went away; "Update waiting".
+ * Modified by ZetaIQ: back from the chart editor, the unsaved edit is restored from its draft
+ * (src/dashboard/util/editDraft) with the charts made for it placed on it.
  */
 // Modified by ZetaIQ: /superset/dashboard/new/ builds a dashboard in the page; nothing is stored until its
 // first Save (docs/specs/2026-11-19-dashboard-save-paths-design.md §7.3).
@@ -39,9 +41,18 @@ import {
   useDashboardCharts,
   useDashboardDatasets,
 } from 'src/hooks/apiResources';
-import { hydrateDashboard } from 'src/dashboard/actions/hydrate';
+import {
+  hydrateDashboard,
+  type HydrateChartData,
+  type HydrateDashboardData,
+} from 'src/dashboard/actions/hydrate';
 import { clearDashboardHistory } from 'src/dashboard/actions/dashboardLayout';
-import { setDatasources } from 'src/dashboard/actions/datasources';
+import {
+  fetchDatasourceMetadata,
+  setDatasources,
+} from 'src/dashboard/actions/datasources';
+import { pageDraft, withDraft } from 'src/dashboard/util/editDraft';
+import { logging } from '@apache-superset/core/utils';
 import injectCustomCss from 'src/dashboard/util/injectCustomCss';
 import {
   getAllActiveFilters,
@@ -52,7 +63,10 @@ import { LocalStorageKeys, setItem } from 'src/utils/localStorageHelpers';
 import { URL_PARAMS } from 'src/constants';
 import { getUrlParam } from 'src/utils/urlUtils';
 import { sanitizeDocumentTitle } from 'src/utils/sanitizeDocumentTitle';
-import { setDatasetsStatus } from 'src/dashboard/actions/dashboardState';
+import {
+  setDatasetsStatus,
+  setUnsavedChanges,
+} from 'src/dashboard/actions/dashboardState';
 import {
   DASHBOARD_HEADER_ID,
   NEW_DASHBOARD,
@@ -148,6 +162,19 @@ const selectActiveFilters = createSelector(
     }),
   }),
 );
+
+// ZetaIQ: a restored edit is unsaved; the charts it brought need their datasources.
+const resumeEdit = (
+  dispatch: ReturnType<typeof useDispatch>,
+  datasources: string[],
+) => {
+  dispatch(setUnsavedChanges(true));
+  datasources.forEach(key =>
+    Promise.resolve(dispatch(fetchDatasourceMetadata(key))).catch(() =>
+      logging.warn(`Datasource ${key} did not load`),
+    ),
+  );
+};
 
 const StoredDashboardPage: FC<PageProps> = ({ idOrSlug }: PageProps) => {
   const theme = useTheme();
@@ -377,17 +404,28 @@ const StoredDashboardPage: FC<PageProps> = ({ idOrSlug }: PageProps) => {
         if (!isDashboardHydrated.current) {
           isDashboardHydrated.current = true;
         }
+        // ZetaIQ: back from the chart editor, the unsaved edit this page's URL names
+        const draft = pageDraft();
+        const restored =
+          draft && draft.dashboardId === id
+            ? await withDraft(
+                draft,
+                dashboard as unknown as HydrateDashboardData,
+                charts as unknown as HydrateChartData[],
+              )
+            : null;
         dispatch(
           hydrateDashboard({
             history,
-            dashboard: dashboard!,
-            charts: charts!,
+            dashboard: restored?.dashboard ?? dashboard!,
+            charts: restored?.charts ?? charts!,
             activeTabs: activeTabs ?? null,
             dataMask,
             chartStates: chartStates ?? null,
           } as unknown as Parameters<typeof hydrateDashboard>[0]),
         );
         dispatch(clearDashboardHistory());
+        if (restored) resumeEdit(dispatch, restored.datasources);
 
         // Scroll to anchor element if specified in permalink state
         if (anchor) {
@@ -569,18 +607,32 @@ const NewDashboardPage: FC = () => {
       !!(dashboardInfo as { isNew?: boolean } | undefined)?.isNew,
   );
   useEffect(() => {
-    dispatch(
-      hydrateDashboard({
-        history,
-        dashboard: newDashboard(),
-        charts: [],
-        activeTabs: null,
-        dataMask: {},
-        chartStates: null,
-        editMode: true,
-      } as unknown as Parameters<typeof hydrateDashboard>[0]),
-    );
-    dispatch(clearDashboardHistory());
+    let live = true;
+    const empty = newDashboard();
+    // ZetaIQ: back from the chart editor, the unsaved edit this page's URL names (its uuid stays)
+    const draft = pageDraft();
+    (draft && draft.dashboardId === NEW_DASHBOARD_ID
+      ? withDraft(draft, { ...empty, uuid: draft.key }, [])
+      : Promise.resolve(null)
+    ).then(restored => {
+      if (!live) return;
+      dispatch(
+        hydrateDashboard({
+          history,
+          dashboard: restored?.dashboard ?? empty,
+          charts: restored?.charts ?? [],
+          activeTabs: null,
+          dataMask: {},
+          chartStates: null,
+          editMode: true,
+        } as unknown as Parameters<typeof hydrateDashboard>[0]),
+      );
+      dispatch(clearDashboardHistory());
+      if (restored) resumeEdit(dispatch, restored.datasources);
+    });
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const relevantDataMask = useSelector(selectRelevantDatamask);
