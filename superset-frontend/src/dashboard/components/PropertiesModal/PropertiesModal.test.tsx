@@ -18,7 +18,7 @@
  *
  * Modified by ZetaIQ: tests for the removed Certification section.
  * Modified by ZetaIQ: tests for the stale-save guard on the properties save.
- * Modified by ZetaIQ: themes are fetched only for a person who may read them.
+ * Modified by ZetaIQ: themes and CSS templates are fetched only for a person who may read them.
  */
 import {
   fireEvent,
@@ -757,6 +757,33 @@ describe('PropertiesModal', () => {
     expect(themeCalls).toHaveLength(0);
     expect(
       screen.queryByText('An error occurred while fetching available themes'),
+    ).not.toBeInTheDocument();
+  });
+
+  // ZetaIQ: CSS templates are denied the same way, so opening Styling showed
+  // "An error occurred while fetching available CSS templates" (live check 2026-12-02).
+  test('a person who may not read CSS templates opens Styling without asking for them', async () => {
+    mockedIsFeatureEnabled.mockImplementation(
+      flag => flag === FeatureFlag.CssTemplates,
+    );
+    fetchMock.clearHistory();
+    render(<PropertiesModal {...createProps()} />, {
+      useRedux: true,
+      initialState: { user: { roles: { Member: [['can_write', 'Dashboard']] } } },
+    });
+    await userEvent.click(
+      (await screen.findByText('Styling')).closest('.ant-collapse-header')!,
+    );
+    await screen.findByText('ColorSchemeSelect');
+    expect(
+      fetchMock.callHistory
+        .calls()
+        .filter(c => c.url.includes('/api/v1/css_template/')),
+    ).toHaveLength(0);
+    expect(
+      screen.queryByText(
+        'An error occurred while fetching available CSS templates',
+      ),
     ).not.toBeInTheDocument();
   });
 

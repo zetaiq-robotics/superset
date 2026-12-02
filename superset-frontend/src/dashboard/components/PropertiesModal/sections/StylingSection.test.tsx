@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a test for a person who may not read CSS templates.
  */
 import {
   render,
@@ -238,6 +240,26 @@ describe('CSS Template functionality', () => {
         endpoint: expect.stringContaining('/api/v1/css_template/'),
       });
     });
+  });
+
+  // ZetaIQ: a person without CSS template read got a 403 and an error toast on every open of Styling.
+  test('does not fetch CSS templates for a person who may not read them', async () => {
+    mockIsFeatureEnabled.mockImplementation(flag => flag === 'CSS_TEMPLATES');
+    const addDangerToast = jest.fn();
+    render(
+      <StylingSection
+        {...defaultProps}
+        addDangerToast={addDangerToast}
+        canReadCssTemplates={false}
+      />,
+    );
+    expect(screen.getByTestId('dashboard-css-field')).toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 0));
+    expect(mockSupersetClient.get).not.toHaveBeenCalled();
+    expect(addDangerToast).not.toHaveBeenCalled();
+    expect(
+      screen.queryByTestId('dashboard-css-template-field'),
+    ).not.toBeInTheDocument();
   });
 
   test('shows CSS template select when feature flag is enabled and templates exist', async () => {

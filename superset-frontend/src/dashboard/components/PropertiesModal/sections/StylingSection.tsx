@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: CSS templates are fetched only when canReadCssTemplates (default true).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { t } from '@apache-superset/core/translation';
@@ -96,6 +98,8 @@ interface StylingSectionProps {
   onCustomCssChange: (css: string) => void;
   onShowChartTimestampsChange: (value: boolean) => void;
   addDangerToast?: (message: string) => void;
+  /** ZetaIQ: false for a person without CSS template read, who would only get a 403 and an error toast. */
+  canReadCssTemplates?: boolean;
 }
 
 const StylingSection = ({
@@ -110,6 +114,7 @@ const StylingSection = ({
   onCustomCssChange,
   onShowChartTimestampsChange,
   addDangerToast,
+  canReadCssTemplates = true,
 }: StylingSectionProps) => {
   const [cssTemplates, setCssTemplates] = useState<CssTemplate[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
@@ -124,7 +129,8 @@ const StylingSection = ({
 
   // Fetch CSS templates
   const fetchCssTemplates = useCallback(async () => {
-    if (!isFeatureEnabled(FeatureFlag.CssTemplates)) return;
+    if (!isFeatureEnabled(FeatureFlag.CssTemplates) || !canReadCssTemplates)
+      return;
 
     setIsLoadingTemplates(true);
     try {
@@ -142,7 +148,7 @@ const StylingSection = ({
     } finally {
       setIsLoadingTemplates(false);
     }
-  }, [addDangerToast]);
+  }, [addDangerToast, canReadCssTemplates]);
 
   useEffect(() => {
     fetchCssTemplates();

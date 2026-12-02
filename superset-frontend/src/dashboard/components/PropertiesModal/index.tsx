@@ -20,7 +20,7 @@
  * Modified by ZetaIQ: a save sends the loaded version as If-Match; a 412 offers Overwrite.
  * Modified by ZetaIQ: the save counts as an own write and moves the page's base.
  * Modified by ZetaIQ: the Refresh section sets each chart's own rate and honours the dashboard's minimum.
- * Modified by ZetaIQ: the theme list is fetched only for a person who may read themes.
+ * Modified by ZetaIQ: the theme and CSS template lists are fetched only for a person who may read them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { omit } from 'lodash-es';
@@ -147,11 +147,12 @@ const PropertiesModal = ({
 }: PropertiesModalProps) => {
   const dispatch = useDispatch();
   // ZetaIQ: members hold no Theme read, so the list answered 403 and every open showed an error toast.
-  const canReadThemes = findPermission(
-    'can_read',
-    'Theme',
-    useSelector((state: { user?: { roles?: UserRoles } }) => state.user?.roles),
+  // CSS templates are denied the same way (the Styling panel's toast).
+  const roles = useSelector(
+    (state: { user?: { roles?: UserRoles } }) => state.user?.roles,
   );
+  const canReadThemes = findPermission('can_read', 'Theme', roles);
+  const canReadCssTemplates = findPermission('can_read', 'CssTemplate', roles);
   const [form] = Form.useForm();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -945,6 +946,7 @@ const PropertiesModal = ({
                   onCustomCssChange={handleCustomCssChange}
                   onShowChartTimestampsChange={setShowChartTimestamps}
                   addDangerToast={addDangerToast}
+                  canReadCssTemplates={canReadCssTemplates}
                 />
               ),
             },
