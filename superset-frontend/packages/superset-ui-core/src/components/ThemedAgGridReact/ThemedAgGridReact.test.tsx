@@ -235,6 +235,29 @@ test('applies custom theme colors from Superset theme', () => {
   expect(theme.borderColor).toBe('#d9d9d9');
 });
 
+test('flattens a translucent header fill onto the container colour so rows never show through the header', () => {
+  // The header stays put while the rows scroll under it, and the grid's own
+  // background is transparent. A dark theme's colorFillTertiary is a
+  // translucent white (8%), so the scrolled rows' text read through the
+  // column titles. Same colour, made opaque: 8% of the fill over the container.
+  const customTheme = {
+    ...supersetTheme,
+    colorFillTertiary: 'rgba(230, 237, 246, 0.08)',
+    colorBgContainer: '#0d1b2e',
+  };
+
+  render(
+    <ThemeProvider theme={customTheme}>
+      <ThemedAgGridReact rowData={mockRowData} columnDefs={mockColumnDefs} />
+    </ThemeProvider>,
+  );
+
+  const agGrid = screen.getByTestId('ag-grid-react');
+  const theme = JSON.parse(agGrid.getAttribute('data-theme') || '{}');
+
+  expect(theme.headerBackgroundColor).toBe('#1e2c3e');
+});
+
 test('wraps component with proper container div', () => {
   const { container } = render(
     <ThemedAgGridReact rowData={mockRowData} columnDefs={mockColumnDefs} />,

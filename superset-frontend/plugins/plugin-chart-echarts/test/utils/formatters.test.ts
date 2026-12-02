@@ -367,6 +367,25 @@ test('createSpacedXAxisFormatter blanks labels that would visually collide', () 
   expect(labels).toEqual(['0', '', '', '300', '1000']);
 });
 
+test('createSpacedXAxisFormatter spaces labels by where the aligned boundary labels actually sit', () => {
+  // A 30-minute window on a 440px plot with a tick every 4 minutes (58.7px)
+  // and 5-character labels (35px). The boundary labels are aligned to the
+  // axis ends (alignMinLabel 'left', alignMaxLabel 'right'), so the first one
+  // spans [0, 35] and the last [405, 440]; a centred check let the 4-minute
+  // tick (left edge 41px) and the 28-minute tick (right edge 428px) through,
+  // and both overprinted their boundary neighbour.
+  const minute = 60_000;
+  const formatter = createSpacedXAxisFormatter(
+    (value: number | string) => `L${String(Number(value) / minute).padStart(4, '0')}`,
+    0,
+    30 * minute,
+    440,
+  );
+  const labels = [0, 4, 8, 12, 16, 20, 24, 28, 30].map(m => formatter(m * minute));
+
+  expect(labels).toEqual(['L0000', '', 'L0008', 'L0012', 'L0016', 'L0020', 'L0024', '', 'L0030']);
+});
+
 test('createSpacedXAxisFormatter shows every label when showAllLabels bypasses the spacing check', () => {
   const formatter = createSpacedXAxisFormatter(
     (value: number | string) => String(value),
