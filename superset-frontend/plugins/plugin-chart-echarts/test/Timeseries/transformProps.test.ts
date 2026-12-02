@@ -3282,7 +3282,7 @@ describe('EchartsTimeseries tooltip truncation', () => {
 
   test('preserves the echarts marker in every mode', () => {
     (['off', 'end', 'start', 'middle'] as const).forEach(mode => {
-      expect(buildTooltip(mode)).toContain('background-color:#1f77b4');
+      expect(buildTooltip(mode)).toContain('color:#1f77b4; margin-right:6px;">●<');
     });
   });
 
@@ -4545,4 +4545,58 @@ test('tooltip keeps the metric format on a Difference time comparison', () => {
 
   expect(result).toContain('$ 100');
   expect(result).toContain('$ 25');
+});
+
+// ZetaIQ (demo review 2026-12-02): a tooltip lists the series at the hovered time and never adds a Total row,
+// whatever the saved chart says (a sum across fleets, percentiles or devices reads as a real value).
+test('the tooltip never adds a Total row', () => {
+  const chartProps = createTestChartProps({
+    formData: {
+      metrics: ['count', 'pct_change'],
+      richTooltip: true,
+      showTooltipTotal: true,
+    },
+    queriesData: [
+      createTestQueryData(
+        [{ count: 1000, pct_change: 2, __timestamp: BASE_TIMESTAMP }],
+        { label_map: { count: ['count'], pct_change: ['pct_change'] } },
+      ),
+    ],
+  });
+  const { tooltip } = transformProps(chartProps)
+    .echartOptions as unknown as TooltipFormatterOptions;
+  const result = tooltip.formatter([
+    { seriesId: 'count', seriesName: 'count', value: [BASE_TIMESTAMP, 1000] },
+    {
+      seriesId: 'pct_change',
+      seriesName: 'pct_change',
+      value: [BASE_TIMESTAMP, 2],
+    },
+  ]);
+  expect(result).toContain('count');
+  expect(result).not.toContain('Total');
+});
+
+// ZetaIQ (live check 2026-12-02): each tooltip row carries its series colour, as a glyph sanitizing keeps.
+test('each tooltip row shows its series colour', () => {
+  const chartProps = createTestChartProps({
+    formData: { metrics: ['count', 'pct_change'], richTooltip: true },
+    queriesData: [
+      createTestQueryData(
+        [{ count: 1000, pct_change: 2, __timestamp: BASE_TIMESTAMP }],
+        { label_map: { count: ['count'], pct_change: ['pct_change'] } },
+      ),
+    ],
+  });
+  const { tooltip } = transformProps(chartProps)
+    .echartOptions as unknown as TooltipFormatterOptions;
+  const html = tooltip.formatter([
+    { seriesId: 'count', seriesName: 'count', color: '#112233', value: [BASE_TIMESTAMP, 1000] },
+    { seriesId: 'pct_change', seriesName: 'pct_change', color: '#445566', value: [BASE_TIMESTAMP, 2] },
+  ] as any);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const colours = [...doc.querySelectorAll('td span')]
+    .filter(s => s.textContent?.trim())
+    .map(s => (s as HTMLElement).style.color);
+  expect(colours).toEqual(expect.arrayContaining(['rgb(17, 34, 51)', 'rgb(68, 85, 102)']));
 });

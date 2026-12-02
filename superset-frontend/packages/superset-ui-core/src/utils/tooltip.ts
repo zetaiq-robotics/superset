@@ -29,6 +29,11 @@ const TRUNCATION_STYLE = `
   text-overflow: ellipsis;
 `;
 
+// Grey at a third: a hairline on the light and the dark tooltip alike. Spelled with the
+// border properties sanitizeHtml allows (border-bottom is not on its list).
+const TITLE_DIVIDER_STYLE =
+  'padding-bottom: 4px; margin-bottom: 4px; border-style: none none solid none; border-width: 0 0 1px 0; border-color: rgba(128, 128, 128, 0.35);';
+
 const NOWRAP_STYLE = `
   white-space: nowrap;
 `;
@@ -75,6 +80,16 @@ function getTruncationStyle(mode: TooltipTruncationMode): string {
   return NOWRAP_STYLE;
 }
 
+/**
+ * ZetaIQ (live check 2026-12-02): a series marker is an empty span sized and filled with display, width, height
+ * and background, all of which sanitizeHtml strips, so every tooltip row lost its colour. Any such marker is
+ * drawn instead as a coloured glyph, which needs only `color`.
+ */
+const EMPTY_MARKER = /<span style="([^"]*?)background(?:-color)?:\s*([^;"]+)[^"]*"><\/span>/g;
+export const swatch = (color: string, glyph = '●') =>
+  `<span style="color: ${color}; margin-right: 6px;">${glyph}</span>`;
+const markersAsGlyphs = (html: string) => html.replace(EMPTY_MARKER, (_m, _before, color) => swatch(color.trim()));
+
 export function tooltipHtml(
   data: string[][],
   title?: string,
@@ -82,10 +97,11 @@ export function tooltipHtml(
   truncation: TooltipTruncationMode = 'end',
 ) {
   const truncationStyle = getTruncationStyle(truncation);
+  // ZetaIQ (demo review 2026-12-02): the title (a chart's hovered time) sits above a thin divider.
   const titleRow = title
-    ? `<span style="font-weight: 700;${truncationStyle}">${title}</span>`
+    ? `<div style="${TITLE_DIVIDER_STYLE}"><span style="font-weight: 700;${truncationStyle}">${title}</span></div>`
     : '';
-  return sanitizeHtml(`
+  return sanitizeHtml(markersAsGlyphs(`
     <div>
       ${titleRow}
       <table>
@@ -106,5 +122,5 @@ export function tooltipHtml(
             })
             .join('')}
       </table>
-    </div>`);
+    </div>`));
 }

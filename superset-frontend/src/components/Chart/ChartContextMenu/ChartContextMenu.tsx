@@ -308,32 +308,32 @@ const ChartContextMenu = (
         <>
           <div>
             {t(
-              'Cross-filter will be applied to all of the charts that use this dataset.',
+              'The filter applies to every chart that uses this dataset.',
             )}
           </div>
           <div>
-            {t('You can also just click on the chart to apply cross-filter.')}
+            {t('Or click the chart to filter the dashboard by it.')}
           </div>
         </>
       );
     } else if (!crossFiltersEnabled) {
       crossFilteringTooltipTitle = (
         <>
-          <div>{t('Cross-filtering is not enabled for this dashboard.')}</div>
+          <div>{t('Filtering by chart is off for this dashboard.')}</div>
         </>
       );
     } else if (!isCrossFilteringSupportedByChart) {
       crossFilteringTooltipTitle = (
         <>
           <div>
-            {t('This visualization type does not support cross-filtering.')}
+            {t('This chart type cannot filter the dashboard.')}
           </div>
         </>
       );
     } else if (!filters?.crossFilter) {
       crossFilteringTooltipTitle = (
         <>
-          <div>{t(`You can't apply cross-filter on this data point.`)}</div>
+          <div>{t(`This data point cannot filter the dashboard.`)}</div>
         </>
       );
     }
@@ -342,10 +342,10 @@ const ChartContextMenu = (
       {
         key: 'cross-filtering-menu-item',
         label: filters?.crossFilter?.isCurrentValueSelected ? (
-          t('Remove cross-filter')
+          t('Remove dashboard filter')
         ) : (
           <span>
-            {t('Add cross-filter')}
+            {t('Filter dashboard by this')}
             <MenuItemTooltip
               title={crossFilteringTooltipTitle}
               color={!isCrossFilterDisabled ? theme.colorIcon : undefined}

@@ -129,7 +129,7 @@ const renderModal = async (
   });
 
   userEvent.click(screen.getByRole('button', { name: 'Show modal' }));
-  await screen.findByRole('dialog', { name: `Drill by: ${chartName}` });
+  await screen.findByRole('dialog', { name: `Break down: ${chartName}` });
 };
 
 beforeEach(() => {
@@ -146,7 +146,7 @@ afterEach(() => fetchMock.removeRoutes().clearHistory());
 
 test('should render the title', async () => {
   await renderModal();
-  expect(screen.getByText(`Drill by: ${chartName}`)).toBeInTheDocument();
+  expect(screen.getByText(`Break down: ${chartName}`)).toBeInTheDocument();
 });
 
 test('should render the button', async () => {

@@ -58,6 +58,23 @@ describe('TimeFormatterRegistrySingleton', () => {
     });
   });
   describe('formatTimeRange(format?, values)', () => {
+    // ZetaIQ (demo review 2026-12-02): a range inside one day names the day once.
+    test('a range within one day shows its date once', () => {
+      expect(
+        formatTimeRange('%Y-%m-%d %H:%M', [
+          new Date(Date.UTC(2026, 10, 23, 8, 10)),
+          new Date(Date.UTC(2026, 10, 23, 8, 15)),
+        ]),
+      ).toEqual('2026-11-23 08:10 — 08:15');
+    });
+    test('a range across days shows both dates', () => {
+      expect(
+        formatTimeRange('%Y-%m-%d %H:%M', [
+          new Date(Date.UTC(2026, 10, 23, 23, 50)),
+          new Date(Date.UTC(2026, 10, 24, 0, 10)),
+        ]),
+      ).toEqual('2026-11-23 23:50 — 2026-11-24 00:10');
+    });
     test('format the given time range with specified format', () => {
       expect(
         formatTimeRange('%m-%d', [
@@ -117,16 +134,16 @@ describe('TimeFormatterRegistrySingleton', () => {
         );
         expect(
           formatTime(undefined, date, TimeGranularity.FIVE_MINUTES),
-        ).toEqual('2020-05-10 00:00 — 2020-05-10 00:04');
+        ).toEqual('2020-05-10 00:00 — 00:04');
         expect(
           formatTime(undefined, date, TimeGranularity.TEN_MINUTES),
-        ).toEqual('2020-05-10 00:00 — 2020-05-10 00:09');
+        ).toEqual('2020-05-10 00:00 — 00:09');
         expect(
           formatTime(undefined, date, TimeGranularity.FIFTEEN_MINUTES),
-        ).toEqual('2020-05-10 00:00 — 2020-05-10 00:14');
+        ).toEqual('2020-05-10 00:00 — 00:14');
         expect(
           formatTime(undefined, date, TimeGranularity.THIRTY_MINUTES),
-        ).toEqual('2020-05-10 00:00 — 2020-05-10 00:29');
+        ).toEqual('2020-05-10 00:00 — 00:29');
         expect(formatTime(undefined, date, TimeGranularity.HOUR)).toEqual(
           '2020-05-10 00:00',
         );

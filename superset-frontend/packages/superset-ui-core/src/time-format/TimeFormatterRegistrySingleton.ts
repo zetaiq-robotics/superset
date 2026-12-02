@@ -35,7 +35,11 @@ export function getTimeRangeFormatter(formatId?: string) {
     formatFunc: (range: (Date | number | null | undefined)[]) => {
       const format = getInstance().get(formatId);
       const [start, end] = range.map(value => format(value));
-      return start === end ? start : [start, end].join(' — ');
+      if (start === end) return start;
+      // ZetaIQ (demo review 2026-12-02): within one day the date shows once, at the start
+      // ("2026-11-23 08:10 — 08:15"); across days both ends keep theirs.
+      const day = /^\d{4}-\d{2}-\d{2} /.exec(start)?.[0];
+      return [start, day && end.startsWith(day) ? end.slice(day.length) : end].join(' — ');
     },
     useLocalTime: formatId?.startsWith(LOCAL_PREFIX),
   });

@@ -330,8 +330,11 @@ test('a {{Filter name}} title shows the applied value, raw in edit mode', () => 
   expect(screen.getByText('Battery for {{Robot}}')).toBeInTheDocument();
 });
 
-test('Should render click to edit prompt and run onExploreChart on click', async () => {
+// ZetaIQ (demo review 2026-12-02): the title's hover says what the chart shows, not "Click to edit";
+// a click still opens the chart's editor.
+test('the title hover shows the chart description, and a click opens the editor', async () => {
   const props = createProps();
+  props.slice = { ...props.slice, description: 'Robots by state, every 10 minutes' };
   const history = createMemoryHistory({
     initialEntries: ['/superset/dashboard/1/'],
   });
@@ -343,18 +346,15 @@ test('Should render click to edit prompt and run onExploreChart on click', async
   );
   userEvent.hover(screen.getByText('Vaccine Candidates per Phase'));
   expect(
-    await screen.findByText('Click to edit Vaccine Candidates per Phase.'),
+    await screen.findByText('Robots by state, every 10 minutes'),
   ).toBeInTheDocument();
-  expect(
-    await screen.findByText('Use ctrl + click to open in a new tab.'),
-  ).toBeInTheDocument();
+  expect(screen.queryByText(/Click to edit/)).not.toBeInTheDocument();
 
   userEvent.click(screen.getByText('Vaccine Candidates per Phase'));
   expect(history.location.pathname).toMatch('/explore');
 });
 
-test('Display cmd button in tooltip if running on MacOS', async () => {
-  jest.spyOn(window.navigator, 'appVersion', 'get').mockReturnValue('Mac');
+test('with no description and a title that fits, the title hover shows nothing', async () => {
   const props = createProps();
   render(<SliceHeader {...props} />, {
     useRedux: true,
@@ -362,12 +362,9 @@ test('Display cmd button in tooltip if running on MacOS', async () => {
     initialState,
   });
   userEvent.hover(screen.getByText('Vaccine Candidates per Phase'));
-  expect(
-    await screen.findByText('Click to edit Vaccine Candidates per Phase.'),
-  ).toBeInTheDocument();
-  expect(
-    await screen.findByText('Use ⌘ + click to open in a new tab.'),
-  ).toBeInTheDocument();
+  await new Promise(r => setTimeout(r, 300));
+  expect(screen.queryByText(/Click to edit/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/to open in a new tab/)).not.toBeInTheDocument();
 });
 
 test('Should not render click to edit prompt and run onExploreChart on click if supersetCanExplore=false', () => {

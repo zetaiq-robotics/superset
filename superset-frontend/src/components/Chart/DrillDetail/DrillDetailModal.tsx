@@ -143,8 +143,8 @@ export default function DrillDetailModal({
           flex-direction: column;
         }
       `}
-      name={t('Drill to detail: %s', chartName)}
-      title={t('Drill to detail: %s', chartName)}
+      name={t('Raw records: %s', chartName)}
+      title={t('Raw records: %s', chartName)}
       footer={
         <ModalFooter exploreChart={exploreChart} canExplore={canExplore} />
       }

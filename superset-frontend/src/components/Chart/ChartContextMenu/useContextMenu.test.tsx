@@ -101,9 +101,9 @@ test('Context menu renders', () => {
     result.current.onContextMenu(0, 0, {});
   });
   expect(screen.getByTestId(CONTEXT_MENU_TEST_ID)).toBeInTheDocument();
-  expect(screen.getByText('Add cross-filter')).toBeInTheDocument();
-  expect(screen.getByText('Drill to detail')).toBeInTheDocument();
-  expect(screen.getByText('Drill by')).toBeInTheDocument();
+  expect(screen.getByText('Filter dashboard by this')).toBeInTheDocument();
+  expect(screen.getByText('Show raw records')).toBeInTheDocument();
+  expect(screen.getByText('Break down by')).toBeInTheDocument();
 });
 
 test('Context menu contains all displayed items only', () => {
@@ -113,12 +113,12 @@ test('Context menu contains all displayed items only', () => {
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Add cross-filter')).not.toBeInTheDocument();
-  expect(screen.getByText('Drill to detail')).toBeInTheDocument();
-  expect(screen.getByText('Drill by')).toBeInTheDocument();
+  expect(screen.queryByText('Filter dashboard by this')).not.toBeInTheDocument();
+  expect(screen.getByText('Show raw records')).toBeInTheDocument();
+  expect(screen.getByText('Break down by')).toBeInTheDocument();
 });
 
-test('Context menu shows "Drill by" with `can_drill`, `can_write` & `can_get_drill_info`  perms', () => {
+test('Context menu shows "Break down by" with `can_drill`, `can_write` & `can_get_drill_info`  perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -131,10 +131,10 @@ test('Context menu shows "Drill by" with `can_drill`, `can_write` & `can_get_dri
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.getByText('Drill by')).toBeInTheDocument();
+  expect(screen.getByText('Break down by')).toBeInTheDocument();
 });
 
-test('Context menu shows "Drill by" with `can_drill`, `can_get_drill_info` & `can_explore` + `can_write` perms', () => {
+test('Context menu shows "Break down by" with `can_drill`, `can_get_drill_info` & `can_explore` + `can_write` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -148,10 +148,10 @@ test('Context menu shows "Drill by" with `can_drill`, `can_get_drill_info` & `ca
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.getByText('Drill by')).toBeInTheDocument();
+  expect(screen.getByText('Break down by')).toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill by" with neither of required perms', () => {
+test('Context menu does not show "Break down by" with neither of required perms', () => {
   const result = setup({
     roles: {
       Admin: [['invalid_permission', 'Dashboard']],
@@ -160,10 +160,10 @@ test('Context menu does not show "Drill by" with neither of required perms', () 
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill by')).not.toBeInTheDocument();
+  expect(screen.queryByText('Break down by')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill by" with just `can_dril` perm', () => {
+test('Context menu does not show "Break down by" with just `can_dril` perm', () => {
   const result = setup({
     roles: {
       Admin: [['can_drill', 'Dashboard']],
@@ -172,10 +172,10 @@ test('Context menu does not show "Drill by" with just `can_dril` perm', () => {
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill by')).not.toBeInTheDocument();
+  expect(screen.queryByText('Break down by')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill by" with just `can_dril` & `can_write` perms', () => {
+test('Context menu does not show "Break down by" with just `can_dril` & `can_write` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -187,10 +187,10 @@ test('Context menu does not show "Drill by" with just `can_dril` & `can_write` p
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill by')).not.toBeInTheDocument();
+  expect(screen.queryByText('Break down by')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill by" with just `can_drill`, `can_explore` & `can_write` perms', () => {
+test('Context menu does not show "Break down by" with just `can_drill`, `can_explore` & `can_write` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -203,10 +203,10 @@ test('Context menu does not show "Drill by" with just `can_drill`, `can_explore`
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill by')).not.toBeInTheDocument();
+  expect(screen.queryByText('Break down by')).not.toBeInTheDocument();
 });
 
-test('Context menu shows "Drill to detail" with `can_samples`, `can_explore` & `can_get_drill_info` perms', () => {
+test('Context menu shows "Show raw records" with `can_samples`, `can_explore` & `can_get_drill_info` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -219,10 +219,10 @@ test('Context menu shows "Drill to detail" with `can_samples`, `can_explore` & `
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.getByText('Drill to detail')).toBeInTheDocument();
+  expect(screen.getByText('Show raw records')).toBeInTheDocument();
 });
 
-test('Context menu shows "Drill to detail" with `can_drill`, `can_samples` & `can_get_drill_info` perms', () => {
+test('Context menu shows "Show raw records" with `can_drill`, `can_samples` & `can_get_drill_info` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -235,10 +235,10 @@ test('Context menu shows "Drill to detail" with `can_drill`, `can_samples` & `ca
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.getByText('Drill to detail')).toBeInTheDocument();
+  expect(screen.getByText('Show raw records')).toBeInTheDocument();
 });
 
-test('Context menu shows "Drill to detail" with `can_drill`, `can_get_drill_info` & `can_explore` + `can_samples` perms', () => {
+test('Context menu shows "Show raw records" with `can_drill`, `can_get_drill_info` & `can_explore` + `can_samples` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -252,10 +252,10 @@ test('Context menu shows "Drill to detail" with `can_drill`, `can_get_drill_info
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.getByText('Drill to detail')).toBeInTheDocument();
+  expect(screen.getByText('Show raw records')).toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill to detail" with neither of required perms', () => {
+test('Context menu does not show "Show raw records" with neither of required perms', () => {
   const result = setup({
     roles: {
       Admin: [['invalid_permission', 'Dashboard']],
@@ -264,10 +264,10 @@ test('Context menu does not show "Drill to detail" with neither of required perm
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill to detail')).not.toBeInTheDocument();
+  expect(screen.queryByText('Show raw records')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill to detail" with just `can_drill` perm', () => {
+test('Context menu does not show "Show raw records" with just `can_drill` perm', () => {
   const result = setup({
     roles: {
       Admin: [['can_drill', 'Dashboard']],
@@ -276,10 +276,10 @@ test('Context menu does not show "Drill to detail" with just `can_drill` perm', 
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill to detail')).not.toBeInTheDocument();
+  expect(screen.queryByText('Show raw records')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill to detail" with just `can_drill` & `can_samples` perms', () => {
+test('Context menu does not show "Show raw records" with just `can_drill` & `can_samples` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -291,10 +291,10 @@ test('Context menu does not show "Drill to detail" with just `can_drill` & `can_
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill to detail')).not.toBeInTheDocument();
+  expect(screen.queryByText('Show raw records')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill to detail" with `can_samples` & `can_explore` perms', () => {
+test('Context menu does not show "Show raw records" with `can_samples` & `can_explore` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -306,10 +306,10 @@ test('Context menu does not show "Drill to detail" with `can_samples` & `can_exp
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill to detail')).not.toBeInTheDocument();
+  expect(screen.queryByText('Show raw records')).not.toBeInTheDocument();
 });
 
-test('Context menu does not show "Drill to detail" with `can_drill`, `can_explore` + `can_samples` perms', () => {
+test('Context menu does not show "Show raw records" with `can_drill`, `can_explore` + `can_samples` perms', () => {
   const result = setup({
     roles: {
       Admin: [
@@ -322,7 +322,7 @@ test('Context menu does not show "Drill to detail" with `can_drill`, `can_explor
   act(() => {
     result.current.onContextMenu(0, 0, {});
   });
-  expect(screen.queryByText('Drill to detail')).not.toBeInTheDocument();
+  expect(screen.queryByText('Show raw records')).not.toBeInTheDocument();
 });
 
 test('Dataset drill info API call is made when user has drill permissions', async () => {
@@ -364,8 +364,8 @@ test('Dataset drill info API call is not made when user lacks drill permissions'
   await new Promise(resolve => setTimeout(resolve, 0));
 
   expect(mockCachedSupersetGet).not.toHaveBeenCalled();
-  expect(screen.queryByText('Drill by')).not.toBeInTheDocument();
-  expect(screen.queryByText('Drill to detail')).not.toBeInTheDocument();
+  expect(screen.queryByText('Break down by')).not.toBeInTheDocument();
+  expect(screen.queryByText('Show raw records')).not.toBeInTheDocument();
 });
 
 test('Dataset drill info API call is not made when formData.datasource is not yet hydrated', async () => {

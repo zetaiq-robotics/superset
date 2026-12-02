@@ -1613,7 +1613,7 @@ describe('EchartsMixedTimeseries tooltip truncation', () => {
     const html = buildTooltip('start');
     expect(html).not.toContain('prod-us-east');
     expect(html).toContain('latency-p99');
-    expect(html).toContain('background-color:#1f77b4');
+    expect(html).toContain('color:#1f77b4; margin-right:6px;">●<');
   });
 
   test('keeps both ends when truncating the middle', () => {

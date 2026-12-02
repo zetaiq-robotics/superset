@@ -58,7 +58,6 @@ import { SliceHeaderControlsProps } from 'src/dashboard/components/SliceHeaderCo
 import MemoizedFiltersBadge from 'src/dashboard/components/FiltersBadge';
 import MemoizedCustomizationsBadge from 'src/dashboard/components/CustomizationsBadge';
 import { RootState } from 'src/dashboard/types';
-import { getSliceHeaderTooltip } from 'src/dashboard/util/getSliceHeaderTooltip';
 import { DashboardPageIdContext } from 'src/dashboard/containers/DashboardPage';
 import RowCountLabel from 'src/components/RowCountLabel';
 import { Link } from 'react-router-dom';
@@ -250,10 +249,12 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
     const showRowLimitWarning =
       shouldShowRowLimitWarning && sqlRowCount >= rowLimit && rowLimit > 0;
 
+    // ZetaIQ (demo review 2026-12-02): the title's hover says what the chart shows (its
+    // description), else its whole name when cut off; never "Click to edit" (a click still edits).
     useEffect(() => {
       const headerElement = headerRef.current;
-      if (canExplore) {
-        setHeaderTooltip(getSliceHeaderTooltip(sliceName));
+      if (slice.description) {
+        setHeaderTooltip(slice.description);
       } else if (
         headerElement &&
         (headerElement.scrollWidth > headerElement.offsetWidth ||
@@ -263,7 +264,7 @@ const SliceHeader = forwardRef<HTMLDivElement, SliceHeaderProps>(
       } else {
         setHeaderTooltip(null);
       }
-    }, [sliceName, width, height, canExplore]);
+    }, [sliceName, width, height, slice.description]);
 
     const exploreUrl = `/explore/?dashboard_page_id=${dashboardPageId}&slice_id=${slice.slice_id}`;
 

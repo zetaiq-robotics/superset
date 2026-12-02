@@ -69,31 +69,31 @@ describe('createTimeRangeFromGranularity(time, granularity, useLocalTime)', () =
   describe('UTC time', () => {
     test('creates time range according to specified granularity', () => {
       expect(testUTC(TimeGranularity.DATE, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 23:59:59.999',
+        '2020-05-15 00:00:00.000 — 23:59:59.999',
       );
       expect(testUTC(TimeGranularity.SECOND, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:00:00.999',
+        '2020-05-15 00:00:00.000 — 00:00:00.999',
       );
       expect(testUTC(TimeGranularity.MINUTE, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:00:59.999',
+        '2020-05-15 00:00:00.000 — 00:00:59.999',
       );
       expect(testUTC(TimeGranularity.FIVE_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:04:59.999',
+        '2020-05-15 00:00:00.000 — 00:04:59.999',
       );
       expect(testUTC(TimeGranularity.TEN_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:09:59.999',
+        '2020-05-15 00:00:00.000 — 00:09:59.999',
       );
       expect(testUTC(TimeGranularity.FIFTEEN_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:14:59.999',
+        '2020-05-15 00:00:00.000 — 00:14:59.999',
       );
       expect(testUTC(TimeGranularity.THIRTY_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:29:59.999',
+        '2020-05-15 00:00:00.000 — 00:29:59.999',
       );
       expect(testUTC(TimeGranularity.HOUR, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:59:59.999',
+        '2020-05-15 00:00:00.000 — 00:59:59.999',
       );
       expect(testUTC(TimeGranularity.DAY, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 23:59:59.999',
+        '2020-05-15 00:00:00.000 — 23:59:59.999',
       );
       expect(testUTC(TimeGranularity.WEEK, 2020, 4, 15)).toEqual(
         '2020-05-15 00:00:00.000 — 2020-05-21 23:59:59.999',
@@ -130,31 +130,31 @@ describe('createTimeRangeFromGranularity(time, granularity, useLocalTime)', () =
   describe('Local time', () => {
     test('creates time range according to specified granularity', () => {
       expect(testLocal(TimeGranularity.DATE, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 23:59:59.999',
+        '2020-05-15 00:00:00.000 — 23:59:59.999',
       );
       expect(testLocal(TimeGranularity.SECOND, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:00:00.999',
+        '2020-05-15 00:00:00.000 — 00:00:00.999',
       );
       expect(testLocal(TimeGranularity.MINUTE, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:00:59.999',
+        '2020-05-15 00:00:00.000 — 00:00:59.999',
       );
       expect(testLocal(TimeGranularity.FIVE_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:04:59.999',
+        '2020-05-15 00:00:00.000 — 00:04:59.999',
       );
       expect(testLocal(TimeGranularity.TEN_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:09:59.999',
+        '2020-05-15 00:00:00.000 — 00:09:59.999',
       );
       expect(testLocal(TimeGranularity.FIFTEEN_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:14:59.999',
+        '2020-05-15 00:00:00.000 — 00:14:59.999',
       );
       expect(testLocal(TimeGranularity.THIRTY_MINUTES, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:29:59.999',
+        '2020-05-15 00:00:00.000 — 00:29:59.999',
       );
       expect(testLocal(TimeGranularity.HOUR, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 00:59:59.999',
+        '2020-05-15 00:00:00.000 — 00:59:59.999',
       );
       expect(testLocal(TimeGranularity.DAY, 2020, 4, 15)).toEqual(
-        '2020-05-15 00:00:00.000 — 2020-05-15 23:59:59.999',
+        '2020-05-15 00:00:00.000 — 23:59:59.999',
       );
       expect(testLocal(TimeGranularity.WEEK, 2020, 4, 15)).toEqual(
         '2020-05-15 00:00:00.000 — 2020-05-21 23:59:59.999',

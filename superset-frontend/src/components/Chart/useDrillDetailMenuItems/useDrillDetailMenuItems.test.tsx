@@ -165,7 +165,7 @@ const expectDrillToDetailModal = async (
     userEvent.click(button);
   }
   const modal = await screen.findByRole('dialog', {
-    name: `Drill to detail: ${chartName}`,
+    name: `Raw records: ${chartName}`,
   });
 
   expect(modal).toBeInTheDocument();
@@ -206,47 +206,47 @@ const expectMenuItemDisabled = async (
 };
 
 /**
- * "Drill to detail" item should be enabled and open the correct modal
+ * "Show raw records" item should be enabled and open the correct modal
  */
 const expectDrillToDetailEnabled = async () => {
   const drillToDetailMenuItem = screen
     .getAllByRole('menuitem')
-    .find(menuItem => within(menuItem).queryByText('Drill to detail'));
+    .find(menuItem => within(menuItem).queryByText('Show raw records'));
   expect(drillToDetailMenuItem).toBeDefined();
   await expectMenuItemEnabled(drillToDetailMenuItem!);
-  await expectDrillToDetailModal('Drill to detail');
+  await expectDrillToDetailModal('Show raw records');
 };
 
 /**
- * "Drill to detail" item should be present and disabled
+ * "Show raw records" item should be present and disabled
  */
 const expectDrillToDetailDisabled = async (tooltipContent?: string) => {
   const drillToDetailMenuItem = screen
     .getAllByRole('menuitem')
-    .find(menuItem => within(menuItem).queryByText('Drill to detail'));
+    .find(menuItem => within(menuItem).queryByText('Show raw records'));
 
   expect(drillToDetailMenuItem).toBeDefined();
   await expectMenuItemDisabled(drillToDetailMenuItem!, tooltipContent);
 };
 
 /**
- * "Drill to detail by" item should not be present
+ * "Show raw records for" item should not be present
  */
 const expectNoDrillToDetailBy = async () => {
   const drillToDetailBy = screen.queryByRole('menuitem', {
-    name: 'Drill to detail by',
+    name: 'Show raw records for',
   });
 
   expect(drillToDetailBy).not.toBeInTheDocument();
 };
 
 /**
- * "Drill to detail by" submenu should be present and enabled
+ * "Show raw records for" submenu should be present and enabled
  */
 const expectDrillToDetailByEnabled = async () => {
   const drillToDetailBy = screen
     .getAllByRole('menuitem')
-    .find(menuItem => within(menuItem).queryByText('Drill to detail by'));
+    .find(menuItem => within(menuItem).queryByText('Show raw records for'));
   await expectMenuItemEnabled(drillToDetailBy!);
 
   userEvent.hover(drillToDetailBy!);
@@ -256,24 +256,24 @@ const expectDrillToDetailByEnabled = async () => {
 };
 
 /**
- * "Drill to detail by" submenu should be present and disabled
+ * "Show raw records for" submenu should be present and disabled
  */
 const expectDrillToDetailByDisabled = async (tooltipContent?: string) => {
   const drillToDetailBySubmenuItem = screen
     .getAllByRole('menuitem')
-    .find(menuItem => within(menuItem).queryByText('Drill to detail by'));
+    .find(menuItem => within(menuItem).queryByText('Show raw records for'));
   await expectMenuItemDisabled(drillToDetailBySubmenuItem!, tooltipContent);
 };
 
 /**
- * "Drill to detail by {dimension}" submenu item should exist and open the correct modal
+ * "Show raw records for {dimension}" submenu item should exist and open the correct modal
  */
 const expectDrillToDetailByDimension = async (
   filter: BinaryQueryObjectFilterClause,
 ) => {
   const formattedVal = filter.formattedVal as string;
   const drillByMenuItem = screen.getByRole('menuitem', {
-    name: 'Drill to detail by',
+    name: 'Show raw records for',
   });
 
   userEvent.hover(drillByMenuItem);
@@ -295,24 +295,24 @@ const expectDrillToDetailByDimension = async (
       (item.textContent ?? '')
         .replace(/\s+/g, ' ')
         .trim()
-        .includes(`Drill to detail by ${filter.formattedVal}`),
+        .includes(`Show raw records for ${filter.formattedVal}`),
     );
   })) as HTMLElement;
 
-  const menuItemName = `Drill to detail by ${filter.formattedVal}`;
+  const menuItemName = `Show raw records for ${filter.formattedVal}`;
 
   await expectMenuItemEnabled(drillToDetailBySubmenuItem);
   await expectDrillToDetailModal(menuItemName, [filter]);
 };
 
 /**
- * "Drill to detail by all" submenu item should exist and open the correct modal
+ * "Show raw records for all" submenu item should exist and open the correct modal
  */
 const expectDrillToDetailByAll = async (
   filters: BinaryQueryObjectFilterClause[],
 ) => {
   const drillByMenuItem = screen.getByRole('menuitem', {
-    name: 'Drill to detail by',
+    name: 'Show raw records for',
   });
 
   userEvent.hover(drillByMenuItem);
@@ -345,7 +345,7 @@ test('context menu for unsupported chart', async () => {
 
   await expectDrillToDetailEnabled();
   await expectDrillToDetailByDisabled(
-    'Drill to detail by value is not yet supported for this chart type.',
+    'Raw records for one value are not yet supported for this chart type.',
   );
 });
 
@@ -355,7 +355,7 @@ test('dropdown menu for supported chart, no dimensions', async () => {
   });
 
   await expectDrillToDetailDisabled(
-    'Drill to detail is disabled because this chart does not group data by dimension value.',
+    'Raw records need a chart that groups data by a value; this one does not.',
   );
 
   await expectNoDrillToDetailBy();
@@ -368,7 +368,7 @@ test('context menu for supported chart, no dimensions, no filters', async () => 
   });
 
   const message =
-    'Drill to detail is disabled because this chart does not group data by dimension value.';
+    'Raw records need a chart that groups data by a value; this one does not.';
 
   await expectDrillToDetailDisabled(message);
   await expectDrillToDetailByDisabled(message);
@@ -382,7 +382,7 @@ test('context menu for supported chart, no dimensions, 1 filter', async () => {
   });
 
   const message =
-    'Drill to detail is disabled because this chart does not group data by dimension value.';
+    'Raw records need a chart that groups data by a value; this one does not.';
 
   await expectDrillToDetailDisabled(message);
   await expectDrillToDetailByDisabled(message);
@@ -402,7 +402,7 @@ test('context menu for supported chart, dimensions, no filters', async () => {
 
   await expectDrillToDetailEnabled();
   await expectDrillToDetailByDisabled(
-    'Right-click on a dimension value to drill to detail by that value.',
+    'Right-click a value in the chart to see its raw records.',
   );
 });
 
@@ -474,7 +474,7 @@ test('dropdown menu when datasource opts out via supports_drill_to_detail=false'
   });
 
   await expectDrillToDetailDisabled(
-    'Drill to detail is not available for this datasource type.',
+    'Raw records are not available for this data source type.',
   );
   await expectNoDrillToDetailBy();
 });
@@ -487,7 +487,7 @@ test('context menu when datasource opts out via supports_drill_to_detail=false',
     initialState: buildStateWithUnsupportedDatasource(),
   });
 
-  const message = 'Drill to detail is not available for this datasource type.';
+  const message = 'Raw records are not available for this data source type.';
   await expectDrillToDetailDisabled(message);
   await expectDrillToDetailByDisabled(message);
 });
