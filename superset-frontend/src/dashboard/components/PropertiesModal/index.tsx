@@ -20,6 +20,7 @@
  * Modified by ZetaIQ: a save sends the loaded version as If-Match; a 412 offers Overwrite.
  * Modified by ZetaIQ: the save counts as an own write and moves the page's base.
  * Modified by ZetaIQ: the Refresh section sets each chart's own rate and honours the dashboard's minimum.
+ * Modified by ZetaIQ: the theme and CSS template lists are fetched only for a person who may read them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { omit } from 'lodash-es';
@@ -55,7 +56,9 @@ import {
   getColorNamespace,
   getFreshLabelsColorMapEntries,
 } from 'src/utils/colorScheme';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { findPermission } from 'src/utils/findPermission';
+import { UserRoles } from 'src/types/bootstrapTypes';
 import {
   setColorScheme,
   setDashboardMetadata,
@@ -143,6 +146,13 @@ const PropertiesModal = ({
   renderExtraFields,
 }: PropertiesModalProps) => {
   const dispatch = useDispatch();
+  // ZetaIQ: members hold no Theme read, so the list answered 403 and every open showed an error toast.
+  // CSS templates are denied the same way (the Styling panel's toast).
+  const roles = useSelector(
+    (state: { user?: { roles?: UserRoles } }) => state.user?.roles,
+  );
+  const canReadThemes = findPermission('can_read', 'Theme', roles);
+  const canReadCssTemplates = findPermission('can_read', 'CssTemplate', roles);
   const [form] = Form.useForm();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -575,18 +585,20 @@ const PropertiesModal = ({
       const themeQuery = rison.encode({
         columns: ['id', 'theme_name', 'is_system', 'json_data'],
       });
-      SupersetClient.get({ endpoint: `/api/v1/theme/?q=${themeQuery}` })
-        .then(({ json }) => {
-          const fetchedThemes = json.result;
-          setThemes(fetchedThemes);
-        })
-        .catch(() => {
-          addDangerToast(
-            t('An error occurred while fetching available themes'),
-          );
-        });
+      if (canReadThemes)
+        SupersetClient.get({ endpoint: `/api/v1/theme/?q=${themeQuery}` })
+          .then(({ json }) => {
+            const fetchedThemes = json.result;
+            setThemes(fetchedThemes);
+          })
+          .catch(() => {
+            addDangerToast(
+              t('An error occurred while fetching available themes'),
+            );
+          });
     }
   }, [
+    canReadThemes,
     currentDashboardInfo,
     fetchDashboardDetails,
     handleDashboardData,
@@ -934,6 +946,7 @@ const PropertiesModal = ({
                   onCustomCssChange={handleCustomCssChange}
                   onShowChartTimestampsChange={setShowChartTimestamps}
                   addDangerToast={addDangerToast}
+                  canReadCssTemplates={canReadCssTemplates}
                 />
               ),
             },
