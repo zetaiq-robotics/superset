@@ -109,10 +109,7 @@ import {
 } from '../../FoldersEditor/treeUtils';
 import FoldersEditor from '../../FoldersEditor';
 import { DatasourceFolder } from 'src/explore/components/DatasourcePanel/types';
-import {
-  getDatasetCertification,
-  isDatasetExtraValid,
-} from './datasetCertification';
+import { getDatasetCertification } from './datasetCertification';
 
 const extensionsRegistry = getExtensionsRegistry();
 
@@ -694,28 +691,7 @@ function ColumnCollectionTable({
                 />
               }
             />
-            <Field
-              fieldKey="certified_by"
-              label={t('Certified By')}
-              description={t('Person or group that has certified this metric')}
-              control={
-                <TextControl
-                  controlId="certified"
-                  placeholder={t('Certified by')}
-                />
-              }
-            />
-            <Field
-              fieldKey="certification_details"
-              label={t('Certification details')}
-              description={t('Details of the certification')}
-              control={
-                <TextControl
-                  controlId="certificationDetails"
-                  placeholder={t('Certification details')}
-                />
-              }
-            />
+            {/* ZetaIQ: no column certification (certification is not used) */}
           </Fieldset>
         </FormContainer>
       }
@@ -1712,58 +1688,6 @@ function DatasourceEditor({
     onDatasourceChange,
   ]);
 
-  const renderCertificationFieldset = useCallback(() => {
-    const certificationError = !isDatasetExtraValid(datasource.extra)
-      ? t('Fix the Extra JSON to edit certification')
-      : undefined;
-
-    return isSqla ? (
-      <Fieldset
-        title={t('Certification')}
-        item={datasource}
-        onFieldChange={(fieldKey, value) => {
-          if (
-            fieldKey !== 'certified_by' &&
-            fieldKey !== 'certification_details'
-          ) {
-            return;
-          }
-          setDatasource(previousDatasource => ({
-            ...previousDatasource,
-            [fieldKey]: typeof value === 'string' ? value : undefined,
-            dataset_certification_changed: true,
-          }));
-        }}
-      >
-        <Field
-          fieldKey="certified_by"
-          label={t('Certified by')}
-          description={t('Person or group that has certified this dataset')}
-          errorMessage={certificationError}
-          control={
-            <TextControl
-              controlId="dataset_certified_by"
-              placeholder={t('Certified by')}
-              disabled={Boolean(certificationError)}
-            />
-          }
-        />
-        <Field
-          fieldKey="certification_details"
-          label={t('Certification details')}
-          description={t('Details of the dataset certification')}
-          errorMessage={certificationError}
-          control={
-            <TextControl
-              controlId="dataset_certification_details"
-              placeholder={t('Certification details')}
-              disabled={Boolean(certificationError)}
-            />
-          }
-        />
-      </Fieldset>
-    ) : null;
-  }, [datasource, isSqla]);
 
   const renderSettingsFieldset = useCallback(
     () => (
@@ -1838,8 +1762,7 @@ function DatasourceEditor({
             label={t('Extra')}
             description={t(
               'Extra data to specify table metadata, such as ' +
-                '`{ "warning_markdown": "This is a warning." }`. ' +
-                'Use the Certification fields below for certification metadata.',
+                '`{ "warning_markdown": "This is a warning." }`.',
             )}
             control={
               <TextAreaControl
@@ -2355,30 +2278,7 @@ function DatasourceEditor({
                     />
                   }
                 />
-                <Field
-                  label={t('Certified by')}
-                  fieldKey="certified_by"
-                  description={t(
-                    'Person or group that has certified this metric',
-                  )}
-                  control={
-                    <TextControl
-                      controlId="certified_by"
-                      placeholder={t('Certified by')}
-                    />
-                  }
-                />
-                <Field
-                  label={t('Certification details')}
-                  fieldKey="certification_details"
-                  description={t('Details of the certification')}
-                  control={
-                    <TextControl
-                      controlId="certification_details"
-                      placeholder={t('Certification details')}
-                    />
-                  }
-                />
+                {/* ZetaIQ: no metric certification (certification is not used) */}
                 <Field
                   label={t('Warning')}
                   fieldKey="warning_markdown"
@@ -2689,7 +2589,7 @@ function DatasourceEditor({
             <Col xs={24} md={12}>
               <FormContainer>
                 {renderSettingsFieldset()}
-                {renderCertificationFieldset()}
+                {/* ZetaIQ: no dataset certification (certification is not used) */}
               </FormContainer>
             </Col>
             <Col xs={24} md={12}>
@@ -2720,7 +2620,6 @@ function DatasourceEditor({
       folders,
       folderCount,
       handleFoldersChange,
-      renderCertificationFieldset,
       renderSettingsFieldset,
       renderAdvancedFieldset,
       // `renderSpatialTab` is intentionally retained (see its definition above)

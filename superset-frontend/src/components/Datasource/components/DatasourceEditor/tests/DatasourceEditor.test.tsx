@@ -143,22 +143,25 @@ test('can modify columns', async () => {
   await userEvent.click(getToggles[0]);
 
   const getTextboxes = await screen.findAllByRole('textbox');
-  expect(getTextboxes.length).toBeGreaterThanOrEqual(5);
+  // ZetaIQ: 3, not 5: no Certified by / Certification details fields.
+  expect(getTextboxes.length).toBeGreaterThanOrEqual(3);
 
   const inputLabel = screen.getByPlaceholderText('Label');
-  const inputCertDetails = screen.getByPlaceholderText('Certification details');
+  // ZetaIQ: a column offers no certification (certification is not used).
+  expect(screen.queryByPlaceholderText('Certified by')).not.toBeInTheDocument();
+  expect(
+    screen.queryByPlaceholderText('Certification details'),
+  ).not.toBeInTheDocument();
 
   // Clear onChange mock to track user action callbacks
   limitedProps.onChange.mockClear();
 
   // Use fireEvent.change for speed - testing wiring, not per-keystroke behavior
   fireEvent.change(inputLabel, { target: { value: 'test_label' } });
-  fireEvent.change(inputCertDetails, { target: { value: 'test_details' } });
 
-  // Verify the inputs were updated and onChange was triggered
+  // Verify the input was updated and onChange was triggered
   await waitFor(() => {
     expect(inputLabel).toHaveValue('test_label');
-    expect(inputCertDetails).toHaveValue('test_details');
     expect(limitedProps.onChange).toHaveBeenCalled();
   });
 });
@@ -385,53 +388,23 @@ test('calls onChange with empty SQL when switching to physical dataset', async (
   expect(updatedDatasource[0].sql).toBe('');
 });
 
-test('properly renders the metric information', async () => {
+// ZetaIQ: a metric offers no certification (certification is not used); an
+// existing one is kept as it is (buildExtraJsonObject, DatasourceModal tests).
+test('a metric row offers no certification', async () => {
   await asyncRender(createProps());
 
   const metricButton = screen.getByTestId('collection-tab-Metrics');
   await userEvent.click(metricButton);
 
   const expandToggle = await screen.findAllByLabelText(/expand row/i);
-  // Metrics are sorted by ID descending, so metric with id=1 (which has certification)
-  // is at position 6 (last). Expand that one.
+  // Metrics are sorted by ID descending: the metric with certification is last.
   await userEvent.click(expandToggle[6]);
 
-  // Wait for fields to appear
-  const certificationDetails = await screen.findByPlaceholderText(
-    /certification details/i,
-  );
-  const certifiedBy = await screen.findByPlaceholderText(/certified by/i);
-
-  expect(certificationDetails).toHaveValue('foo');
-  expect(certifiedBy).toHaveValue('someone');
-});
-
-test('properly updates the metric information', async () => {
-  await asyncRender(createProps());
-
-  const metricButton = screen.getByTestId('collection-tab-Metrics');
-  await userEvent.click(metricButton);
-
-  const expandToggle = await screen.findAllByLabelText(/expand row/i);
-  await userEvent.click(expandToggle[1]);
-
-  const certifiedBy = await screen.findByPlaceholderText(/certified by/i);
-  const certificationDetails = await screen.findByPlaceholderText(
-    /certification details/i,
-  );
-
-  // Use fireEvent.change for speed - we're testing wiring, not keystroke behavior
-  fireEvent.change(certifiedBy, {
-    target: { value: 'I am typing a new name' },
-  });
-  fireEvent.change(certificationDetails, {
-    target: { value: 'I am typing something new' },
-  });
-
-  await waitFor(() => {
-    expect(certifiedBy).toHaveValue('I am typing a new name');
-    expect(certificationDetails).toHaveValue('I am typing something new');
-  });
+  expect(await screen.findByPlaceholderText('%y/%m/%d')).toBeInTheDocument();
+  expect(screen.queryByPlaceholderText(/certified by/i)).not.toBeInTheDocument();
+  expect(
+    screen.queryByPlaceholderText(/certification details/i),
+  ).not.toBeInTheDocument();
 });
 
 test('shows the default datetime column in dropdown', async () => {

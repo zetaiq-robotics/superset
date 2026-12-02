@@ -440,14 +440,20 @@ test('component requires explicit mocks for all API endpoints', async () => {
   expect(unmatchedCalls.length).toBe(0);
 });
 
-test('selecting Database filter triggers API call with database relation filter', async () => {
+// ZetaIQ: each tenant has one database and one schema, and certification is not
+// used, so the list offers no Database, Schema or Certified filter.
+test('the dataset list has no Database, Schema or Certified filter', async () => {
   renderDatasetList(mockAdminUser);
 
   await waitForDatasetsPageReady();
 
-  // Filter pills should be present (compact pill UI replaces comboboxes)
-  const filtersContainers = screen.getAllByTestId('compact-filter-pill');
-  expect(filtersContainers.length).toBeGreaterThan(0);
+  const pills = screen
+    .getAllByTestId('compact-filter-pill')
+    .map(pill => pill.textContent ?? '');
+  expect(pills.some(text => text.includes('Modified by'))).toBe(true);
+  [/Database|Data connection/, /Schema/, /Certified/].forEach(gone =>
+    expect(pills.filter(text => gone.test(text))).toEqual([]),
+  );
 });
 
 test('renders datasets with certification data', async () => {
