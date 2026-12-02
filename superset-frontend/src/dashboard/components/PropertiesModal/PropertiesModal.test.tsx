@@ -18,6 +18,7 @@
  *
  * Modified by ZetaIQ: tests for the removed Certification section.
  * Modified by ZetaIQ: tests for the stale-save guard on the properties save.
+ * Modified by ZetaIQ: themes are fetched only for a person who may read them.
  */
 import {
   fireEvent,
@@ -134,6 +135,9 @@ fetchMock.get('glob:*/api/v1/theme/*', {
     ],
   },
 });
+
+// The theme list is fetched only for a person who may read themes (ZetaIQ: members never may).
+const themeReader = { user: { roles: { Admin: [['can_read', 'Theme']] } } };
 
 const createProps = () => ({
   certified_by: 'John Doe',
@@ -735,6 +739,43 @@ describe('PropertiesModal', () => {
     expect(saved).not.toHaveBeenCalled();
   });
 
+  // ZetaIQ: members hold no Theme read (zeta_superset provision DENY_VIEWS), so the list answered 403 and
+  // every open of the dialog showed "An error occurred while fetching available themes" (live check 2026-12-02).
+  test('a person who may not read themes asks for none and sees no theme error', async () => {
+    mockedIsFeatureEnabled.mockReturnValue(false);
+    fetchMock.clearHistory();
+    render(<PropertiesModal {...createProps()} />, {
+      useRedux: true,
+      initialState: { user: { roles: { Member: [['can_write', 'Dashboard']] } } },
+    });
+    expect(
+      await screen.findByTestId('dashboard-edit-properties-form'),
+    ).toBeInTheDocument();
+    const themeCalls = fetchMock.callHistory
+      .calls()
+      .filter(c => c.url.includes('/api/v1/theme/'));
+    expect(themeCalls).toHaveLength(0);
+    expect(
+      screen.queryByText('An error occurred while fetching available themes'),
+    ).not.toBeInTheDocument();
+  });
+
+  test('a person who may read themes gets the theme list', async () => {
+    mockedIsFeatureEnabled.mockReturnValue(false);
+    fetchMock.clearHistory();
+    render(<PropertiesModal {...createProps()} />, {
+      useRedux: true,
+      initialState: themeReader,
+    });
+    await waitFor(() =>
+      expect(
+        fetchMock.callHistory
+          .calls()
+          .filter(c => c.url.includes('/api/v1/theme/')),
+      ).toHaveLength(1),
+    );
+  });
+
   test('passes full theme object with json_data to onSubmit when theme is selected', async () => {
     mockedIsFeatureEnabled.mockReturnValue(false);
     const props = createProps();
@@ -750,6 +791,7 @@ describe('PropertiesModal', () => {
     };
     render(<PropertiesModal {...propsWithTheme} />, {
       useRedux: true,
+      initialState: themeReader,
     });
 
     expect(
@@ -786,6 +828,7 @@ describe('PropertiesModal', () => {
     };
     render(<PropertiesModal {...propsWithDashboardInfo} />, {
       useRedux: true,
+      initialState: themeReader,
     });
 
     expect(
