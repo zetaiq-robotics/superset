@@ -28,6 +28,18 @@ import {
   type FirstDataRenderedEvent,
 } from 'ag-grid-community';
 import { useTheme, useThemeMode } from '@apache-superset/core/theme';
+import tinycolor from 'tinycolor2';
+
+/** A translucent `fill` as the opaque colour it shows over `base`; anything
+ *  already opaque, or not a colour, comes back unchanged. */
+function opaqueOver(fill: string | undefined, base: string | undefined) {
+  const f = tinycolor(fill);
+  const b = tinycolor(base);
+  if (!fill || !f.isValid() || f.getAlpha() >= 1 || !b.isValid()) return fill;
+  return tinycolor
+    .mix(b.setAlpha(1), f.clone().setAlpha(1), f.getAlpha() * 100)
+    .toHexString();
+}
 
 // Note: With ag-grid v34's new theming API, CSS files are injected automatically
 // Do NOT import 'ag-grid-community/styles/ag-grid.css' or theme CSS files
@@ -115,8 +127,14 @@ export const ThemedAgGridReact = forwardRef<
       tooltipBackgroundColor: theme.colorBgElevated,
       modalOverlayBackgroundColor: theme.colorBgElevated,
 
-      // Header styling
-      headerBackgroundColor: theme.colorFillTertiary,
+      // Header styling. Opaque: the header stays put while the rows scroll
+      // under it and `backgroundColor` is transparent, so a translucent fill
+      // (a dark theme's colorFillTertiary is 8% white) let the rows' text read
+      // through the column titles. Same colour, flattened onto the container.
+      headerBackgroundColor: opaqueOver(
+        theme.colorFillTertiary,
+        theme.colorBgContainer,
+      ),
       headerTextColor: theme.colorTextHeading,
 
       // Cell and row styling

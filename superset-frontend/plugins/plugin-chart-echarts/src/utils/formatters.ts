@@ -297,9 +297,25 @@ export function createSpacedXAxisFormatter(
     domainMin !== undefined && domainMax !== undefined && domainMax > domainMin
       ? plotWidthPx / (domainMax - domainMin)
       : undefined;
+  const charWidthPx = TIMESERIES_CONSTANTS.xAxisLabelCharWidthPx;
+  const minGapPx = TIMESERIES_CONSTANTS.xAxisLabelMinGapPx;
+  const format = (value: number | string): string =>
+    typeof xAxisFormatter === 'function'
+      ? (xAxisFormatter as Function)(value)
+      : String(value);
+  // Labels are placed by where they actually sit along the axis, in px from
+  // domainMin. The boundary labels are not centred on their value:
+  // getTemporalAxisTickConfig aligns the min label 'left' (it runs right from
+  // the axis start) and the max label 'right' (it ends at the axis end), so a
+  // centred estimate let the ticks next to them overprint them.
+  const maxLabelLeftPx =
+    pixelsPerMs !== undefined
+      ? (domainMax! - domainMin!) * pixelsPerMs -
+        String(format(domainMax!)).length * charWidthPx
+      : undefined;
   let lastLabel: string | undefined;
   let lastValue: number | undefined;
-  let lastShownValue: number | undefined;
+  let lastShownRightPx: number | undefined;
   const wrapper = (value: number | string) => {
     // ECharts formats the labels in repeated ascending passes. Reset the
     // dedup/spacing state when the sequence restarts so a forced boundary
@@ -311,35 +327,42 @@ export function createSpacedXAxisFormatter(
       value <= lastValue
     ) {
       lastLabel = undefined;
-      lastShownValue = undefined;
+      lastShownRightPx = undefined;
     }
     if (typeof value === 'number') {
       lastValue = value;
     }
-    const label =
-      typeof xAxisFormatter === 'function'
-        ? (xAxisFormatter as Function)(value)
-        : String(value);
+    const label = format(value);
     if (label === lastLabel) {
       return '';
     }
     const isBoundary =
       typeof value === 'number' && (value === domainMin || value === domainMax);
-    if (
-      !showAllLabels &&
-      !isBoundary &&
-      typeof value === 'number' &&
-      pixelsPerMs !== undefined &&
-      lastShownValue !== undefined &&
-      (value - lastShownValue) * pixelsPerMs <
-        label.length * TIMESERIES_CONSTANTS.xAxisLabelCharWidthPx +
-          TIMESERIES_CONSTANTS.xAxisLabelMinGapPx
-    ) {
-      return '';
+    const widthPx = String(label).length * charWidthPx;
+    const xPx =
+      typeof value === 'number' && pixelsPerMs !== undefined
+        ? (value - domainMin!) * pixelsPerMs
+        : undefined;
+    if (!showAllLabels && !isBoundary && xPx !== undefined) {
+      const collidesBefore =
+        lastShownRightPx !== undefined &&
+        xPx - widthPx / 2 < lastShownRightPx + minGapPx;
+      const collidesWithMax =
+        maxLabelLeftPx !== undefined &&
+        xPx + widthPx / 2 > maxLabelLeftPx - minGapPx;
+      if (collidesBefore || collidesWithMax) {
+        return '';
+      }
     }
     lastLabel = label;
-    if (typeof value === 'number') {
-      lastShownValue = value;
+    if (xPx !== undefined) {
+      // eslint-disable-next-line no-nested-ternary
+      lastShownRightPx =
+        value === domainMin
+          ? xPx + widthPx
+          : value === domainMax
+            ? xPx
+            : xPx + widthPx / 2;
     }
     return label;
   };
