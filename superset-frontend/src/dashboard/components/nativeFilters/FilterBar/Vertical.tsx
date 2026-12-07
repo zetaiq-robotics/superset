@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: the `dashboard.filterbar.end` extension after the filter controls.
  */
 
 /* eslint-disable no-param-reassign */
@@ -34,7 +36,7 @@ import cx from 'classnames';
 import { t } from '@apache-superset/core/translation';
 import { css, styled, useTheme } from '@apache-superset/core/theme';
 import { RootState } from 'src/dashboard/types';
-import { DataMaskStateWithId } from '@superset-ui/core';
+import { DataMaskStateWithId, getExtensionsRegistry } from '@superset-ui/core';
 import { Icons } from '@superset-ui/core/components/Icons';
 import { EmptyState, Loading } from '@superset-ui/core/components';
 import { useChartLayoutItems } from 'src/dashboard/util/useChartLayoutItems';
@@ -174,6 +176,10 @@ const VerticalFilterBar: FC<VerticalBarProps> = ({
   width,
   mobileMode,
 }) => {
+  const dashboardId = useSelector<RootState, number>(
+    ({ dashboardInfo }) => dashboardInfo.id,
+  );
+  const FilterBarEnd = getExtensionsRegistry().get('dashboard.filterbar.end');
   const theme = useTheme();
   const [isScrolling, setIsScrolling] = useState(false);
   const timeout = useRef<any>();
@@ -385,6 +391,12 @@ const VerticalFilterBar: FC<VerticalBarProps> = ({
                 <UrlFiltersVertical />
                 <CrossFiltersVertical hideHeader={hasOnlyOneSectionType} />
                 {filterControls}
+                {FilterBarEnd && (
+                  <FilterBarEnd
+                    dashboardId={dashboardId}
+                    orientation="VERTICAL"
+                  />
+                )}
               </>
             </div>
           )}

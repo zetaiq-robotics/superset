@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import type { FormInstance } from '@superset-ui/core/components';
 import { nanoid } from 'nanoid';
@@ -300,3 +302,8 @@ export const transformDividerId = (
   const { dividerPrefix } = getItemTypeInfo(targetType);
   return `${dividerPrefix}${hash}`;
 };
+
+export const ZETA_LINK_PREFIX = 'ZETA_LINK-';
+export const isLinkId = (id: string): boolean =>
+  id.startsWith(ZETA_LINK_PREFIX);
+export const generateLinkId = (): string => `${ZETA_LINK_PREFIX}${nanoid()}`;

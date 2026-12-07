@@ -16,7 +16,8 @@
  * specific language governing permissions and limitations
  * under the License.
  *
- * Modified by ZetaIQ: tests for the base version from the GET ETag.
+ * Modified by ZetaIQ: tests for the base version from the GET ETag, and for
+ * dropping stored dashboard links the server would refuse on the next save.
  */
 import { HYDRATE_DASHBOARD, hydrateDashboard } from './hydrate';
 import {
@@ -72,6 +73,7 @@ const hydrate = (
     dashboardState?: Record<string, unknown>;
     charts?: unknown[];
     etag?: string;
+    metadata?: Record<string, unknown>;
   } = {},
 ) => {
   const dispatch = jest.fn((action: unknown) => action);
@@ -84,7 +86,11 @@ const hydrate = (
   const action = (
     hydrateDashboard({
       history: { replace: jest.fn() },
-      dashboard: { ...buildDashboard(positionData), etag: overrides.etag },
+      dashboard: {
+        ...buildDashboard(positionData),
+        metadata: overrides.metadata ?? {},
+        etag: overrides.etag,
+      },
       charts: overrides.charts ?? [],
       dataMask: {},
       activeTabs: overrides.activeTabs ?? null,
@@ -438,4 +444,64 @@ test('a dashboard served without an ETag has no base version', () => {
     base: null,
     latest: null,
   });
+});
+
+const LINK = {
+  id: 'ZETA_LINK-a',
+  title: 'Robot views',
+  group: {
+    kind: 'pick',
+    dashboards: ['4c1a0000-0000-4000-8000-000000000001'],
+  },
+  dropdown: true,
+  new_tab: false,
+};
+
+test('keeps only the stored links the server accepts, so later saves are not refused', () => {
+  const bad = [
+    {
+      ...LINK,
+      id: 'ZETA_LINK-u',
+      group: { kind: 'pick', dashboards: ['4c1a'] },
+    },
+    { ...LINK, id: 'ZETA_LINK-x', extra: 1 },
+    { ...LINK, id: 'ZETA_LINK-t', title: '' },
+    {
+      ...LINK,
+      id: 'ZETA_LINK-g',
+      group: { kind: 'tags', tags: ['t'], folder: 'A' },
+    },
+    { ...LINK, id: 'ZETA_LINK-d', dropdown: 'yes' },
+    'junk',
+  ];
+  const folder = {
+    ...LINK,
+    id: 'ZETA_LINK-f',
+    group: { kind: 'folder', folder: '@self' },
+  };
+  const action = hydrate(flatTabsPositionData, {
+    metadata: { zeta_links: [LINK, ...bad, folder] },
+  });
+
+  expect(action.data.dashboardInfo.metadata.zeta_links).toEqual([LINK, folder]);
+});
+
+test('more than 20 stored links keep the first 20', () => {
+  const many = Array.from({ length: 21 }, (_, i) => ({
+    ...LINK,
+    id: `ZETA_LINK-${i}`,
+  }));
+  const action = hydrate(flatTabsPositionData, {
+    metadata: { zeta_links: many },
+  });
+
+  expect(action.data.dashboardInfo.metadata.zeta_links).toEqual(
+    many.slice(0, 20),
+  );
+});
+
+test('a dashboard without links gets none added', () => {
+  const action = hydrate(flatTabsPositionData);
+
+  expect(action.data.dashboardInfo.metadata).not.toHaveProperty('zeta_links');
 });

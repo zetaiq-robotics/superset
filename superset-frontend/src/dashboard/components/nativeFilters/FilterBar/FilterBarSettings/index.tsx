@@ -52,6 +52,8 @@ const CROSS_FILTERS_MENU_KEY = 'cross-filters-menu-key';
 const CROSS_FILTERS_SCOPING_MENU_KEY = 'cross-filters-scoping-menu-key';
 const ADD_EDIT_FILTERS_MENU_KEY = 'add-edit-filters-menu-key';
 const CHART_CUSTOMIZATION_MENU_KEY = 'chart-customization-menu-key';
+// Modified by ZetaIQ: "Add or edit links" opens the filters window on its Links group.
+const LINKS_MENU_KEY = 'zeta-links-menu-key';
 
 const isOrientation = (o: SelectedKey): o is FilterBarOrientation =>
   o === FilterBarOrientation.Vertical || o === FilterBarOrientation.Horizontal;
@@ -136,6 +138,8 @@ const FilterBarSettings = () => {
         openScopingModal();
       } else if (selectedKey === ADD_EDIT_FILTERS_MENU_KEY) {
         openFilterConfigModal();
+      } else if (selectedKey === LINKS_MENU_KEY) {
+        openFilterConfigModal('links');
       } else if (selectedKey === CHART_CUSTOMIZATION_MENU_KEY) {
         openFilterConfigModal();
       }
@@ -175,6 +179,7 @@ const FilterBarSettings = () => {
           </MemoizedFilterConfigurationLink>
         ),
       });
+      items.push({ key: LINKS_MENU_KEY, label: t('Add or edit links') });
       if (canEdit) {
         items.push({ type: 'divider' });
       }

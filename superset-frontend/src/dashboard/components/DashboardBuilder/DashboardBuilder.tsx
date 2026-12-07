@@ -17,6 +17,7 @@
  * under the License.
  *
  * Modified by ZetaIQ: the builder pane collapses and the grid takes its width.
+ * Modified by ZetaIQ: the `dashboard.content.top` extension above the grid while viewing.
  * Modified by ZetaIQ: only an editor adding a tab is moved to it; a viewer
  * whose dashboard gains a tab by live refresh stays where they are.
  */
@@ -37,6 +38,7 @@ import {
   addAlpha,
   isFeatureEnabled,
   FeatureFlag,
+  getExtensionsRegistry,
   JsonObject,
   useElementOnScreen,
 } from '@superset-ui/core';
@@ -559,6 +561,7 @@ const DashboardBuilder = () => {
     }
   }, [isNotMobile]);
 
+  const ContentTop = getExtensionsRegistry().get('dashboard.content.top');
   const dashboardId = useSelector<RootState, string>(
     ({ dashboardInfo }) => `${dashboardInfo.id}`,
   );
@@ -966,6 +969,9 @@ const DashboardBuilder = () => {
           data-test="dashboard-content-wrapper"
           className={cx('dashboard', editMode && 'dashboard--editing')}
         >
+          {!editMode && ContentTop && (
+            <ContentTop dashboardId={Number(dashboardId)} />
+          )}
           {!editMode &&
             !topLevelTabs &&
             dashboardLayout[DASHBOARD_GRID_ID]?.children?.length === 0 && (

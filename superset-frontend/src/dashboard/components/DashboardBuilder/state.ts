@@ -15,6 +15,9 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: dashboard links (json_metadata.zeta_links) count as
+ * filter bar content, so a viewer sees them on a dashboard with no filters.
  */
 import { useSelector, useDispatch } from 'react-redux';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -49,6 +52,10 @@ export const useNativeFilters = (): UseNativeFiltersResult => {
   const canEdit = useSelector<RootState, boolean>(
     ({ dashboardInfo }) => dashboardInfo.dash_edit_perm,
   );
+  const hasLinks = useSelector<RootState, boolean>(
+    ({ dashboardInfo }) =>
+      (dashboardInfo.metadata?.zeta_links?.length ?? 0) > 0,
+  );
   const dashboardFiltersOpen = useSelector<RootState, boolean>(
     state => state.dashboardState.nativeFiltersBarOpen ?? false,
   );
@@ -62,7 +69,9 @@ export const useNativeFilters = (): UseNativeFiltersResult => {
     showNativeFilters &&
     (canEdit ||
       (!canEdit &&
-        (filterValues.length !== 0 || chartCustomizations.length !== 0)));
+        (filterValues.length !== 0 ||
+          chartCustomizations.length !== 0 ||
+          hasLinks)));
 
   const requiredFirstFilter = useMemo(
     () =>
@@ -105,6 +114,7 @@ export const useNativeFilters = (): UseNativeFiltersResult => {
       expandFilters === false ||
       (filterValues.length === 0 &&
         chartCustomizations.length === 0 &&
+        !hasLinks &&
         nativeFiltersEnabled)
     ) {
       dispatch(toggleNativeFiltersBar(false));
@@ -115,6 +125,7 @@ export const useNativeFilters = (): UseNativeFiltersResult => {
     dispatch,
     filterValues.length,
     chartCustomizations.length,
+    hasLinks,
     expandFilters,
     nativeFiltersEnabled,
   ]);

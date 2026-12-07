@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import { useCallback, useMemo } from 'react';
 import { isEqual, sortBy } from 'lodash-es';
@@ -24,6 +26,7 @@ import {
   Divider,
   ChartCustomization,
   ChartCustomizationDivider,
+  ZetaLinkDraft,
 } from '@superset-ui/core';
 import type { FormInstance } from '@superset-ui/core/components';
 import { useDispatch } from 'react-redux';
@@ -36,7 +39,7 @@ import {
   ChartCustomizationsFormItem,
   SaveChangesType,
 } from '../types';
-import { validateForm, isFilterId } from '../utils';
+import { validateForm, isFilterId, isLinkId } from '../utils';
 import {
   transformFilterForSave,
   transformCustomizationForSave,
@@ -76,7 +79,15 @@ export interface ModalSaveLogicParams {
   onSave: (changes: SaveChangesType) => Promise<void>;
   canBeUsedAsDependency: (filterId: string) => boolean;
   resetForm: (isSaving?: boolean) => void;
+  /** Links: their item state, the stored order, a link by id (edited or stored), the ones that cannot be saved. */
+  linkState?: ItemStateManager;
+  initialLinkOrder?: string[];
+  getLink?: (id: string) => ZetaLinkDraft | undefined;
+  invalidLinkIds?: string[];
 }
+
+const NO_IDS: string[] = [];
+const noLink = () => undefined;
 
 export interface ModalSaveLogic {
   handleSave: () => Promise<void>;
@@ -103,8 +114,29 @@ export function useModalSaveLogic({
   onSave,
   canBeUsedAsDependency,
   resetForm,
+  linkState,
+  initialLinkOrder = NO_IDS,
+  getLink = noLink,
+  invalidLinkIds = NO_IDS,
 }: ModalSaveLogicParams): ModalSaveLogic {
   const dispatch = useDispatch();
+
+  // the links kept (not removed), in their current order
+  const keptLinkIds = useMemo(
+    () =>
+      (linkState?.orderedIds ?? NO_IDS).filter(
+        id => !linkState?.removedItems[id],
+      ),
+    [linkState?.orderedIds, linkState?.removedItems],
+  );
+  const hasLinkChanges =
+    !!linkState &&
+    (linkState.changes.modified.length > 0 ||
+      linkState.changes.deleted.length > 0 ||
+      !isEqual(keptLinkIds, initialLinkOrder));
+  const hasLinkErrors = keptLinkIds.some(
+    id => invalidLinkIds.includes(id) || !getLink(id)?.title?.trim(),
+  );
 
   const cleanDeletedParents = useCallback(
     (values: NativeFiltersForm | null) => {
@@ -163,6 +195,9 @@ export function useModalSaveLogic({
 
   const getItemTitle = useCallback(
     (id: string) => {
+      if (isLinkId(id)) {
+        return getLink(id)?.title?.trim() || t('New link');
+      }
       const formValue = form.getFieldValue('filters')?.[id];
       const isFilter = isFilterId(id);
       const config = isFilter
@@ -177,7 +212,7 @@ export function useModalSaveLogic({
         t(isFilter ? '[untitled]' : '[untitled customization]')
       );
     },
-    [form, filterConfigMap, chartCustomizationConfigMap],
+    [form, filterConfigMap, chartCustomizationConfigMap, getLink],
   );
 
   const handleErroredItems = useCallback(() => {
@@ -340,8 +375,23 @@ export function useModalSaveLogic({
         };
       }
 
-      if (saveChanges.filterChanges || saveChanges.customizationChanges) {
-        await onSave(saveChanges);
+      if (hasLinkChanges) {
+        saveChanges.linkChanges = {
+          links: keptLinkIds.map(id => getLink(id)) as ZetaLinkDraft[],
+        };
+      }
+
+      if (
+        saveChanges.filterChanges ||
+        saveChanges.customizationChanges ||
+        saveChanges.linkChanges
+      ) {
+        try {
+          await onSave(saveChanges);
+        } catch {
+          // the failed write showed its error; the window keeps its edits
+          return;
+        }
         resetForm(true);
       }
     } else {
@@ -364,6 +414,9 @@ export function useModalSaveLogic({
     setActiveItem,
     configFormRef,
     resetForm,
+    hasLinkChanges,
+    keptLinkIds,
+    getLink,
   ]);
 
   const hasUnsavedChanges = useMemo(() => {
@@ -374,12 +427,20 @@ export function useModalSaveLogic({
         (val, index) => val !== initialFilterOrder[index],
       );
 
+    // display controls and links count too: new, reordered or removed ones are unsaved edits
+    const didChangeCustomizations =
+      customizationState.newIds.length > 0 ||
+      customizationState.changes.deleted.length > 0 ||
+      !isEqual(customizationState.orderedIds, initialCustomizationOrder);
+
     return (
       unsavedFiltersIds.length > 0 ||
       form.isFieldsTouched() ||
       changed ||
       didChangeOrder ||
-      Object.values(filterState.removedItems).some(f => f?.isPending)
+      Object.values(filterState.removedItems).some(f => f?.isPending) ||
+      didChangeCustomizations ||
+      hasLinkChanges
     );
   }, [
     form,
@@ -387,6 +448,11 @@ export function useModalSaveLogic({
     filterState.removedItems,
     initialFilterOrder,
     unsavedFiltersIds,
+    customizationState.newIds,
+    customizationState.changes.deleted,
+    customizationState.orderedIds,
+    initialCustomizationOrder,
+    hasLinkChanges,
   ]);
 
   const canSave = useMemo(() => {
@@ -408,10 +474,13 @@ export function useModalSaveLogic({
           initialCustomizationOrder,
         ));
 
-    const hasChanges = hasFilterChanges || hasCustomizationChanges;
+    const hasChanges =
+      hasFilterChanges || hasCustomizationChanges || hasLinkChanges;
 
-    return hasNoErrors && hasChanges;
+    return hasNoErrors && !hasLinkErrors && hasChanges;
   }, [
+    hasLinkChanges,
+    hasLinkErrors,
     filterState.erroredIds,
     filterState.changes,
     customizationState.erroredIds,

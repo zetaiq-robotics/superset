@@ -17,7 +17,8 @@
  * under the License.
  *
  * Modified by ZetaIQ: fresh options drop picks they no longer list;
- * an optional label column names each value.
+ * an optional label column names each value; a default the viewer's
+ * options do not list can fall back to the first listed option.
  */
 /* eslint-disable no-param-reassign */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -397,6 +398,35 @@ export default function PluginFilterSelect(props: PluginFilterSelectProps) {
     return kept.length ? kept : null;
   };
 
+  // Modified by ZetaIQ: a stored default this viewer's options do not list
+  // (a default Fleet outside their grant) becomes the first listed option,
+  // when the filter asks for it (zetaDefaultFallback). Only the default is
+  // replaced, never a pick, and never on a list capped by the row limit or
+  // narrowed by a server-side search.
+  const withDefaultFallback = (value: SelectValue): SelectValue => {
+    if (
+      !formData.zetaDefaultFallback ||
+      !data.length ||
+      value === null ||
+      value === undefined ||
+      (searchAllOptions && search) ||
+      (rowLimit && data.length >= rowLimit)
+    ) {
+      return value;
+    }
+    const values = ensureIsArray(value).map(String);
+    const defaults = ensureIsArray(formData.defaultValue).map(String);
+    if (
+      values.length !== defaults.length ||
+      values.some((v, i) => v !== defaults[i])
+    ) {
+      return value;
+    }
+    const listed = new Set(data.map(row => String(row[col])));
+    if (values.some(v => listed.has(v))) return value;
+    return [data[0][col] as string];
+  };
+
   const formItemExtra = useMemo(() => {
     if (filterState.validateMessage) {
       return (
@@ -488,7 +518,9 @@ export default function PluginFilterSelect(props: PluginFilterSelectProps) {
 
     if (filterState.value !== undefined) {
       // Set the filter state value if it is defined
-      updateDataMask(keepAvailablePicks(filterState.value));
+      updateDataMask(
+        withDefaultFallback(keepAvailablePicks(filterState.value)),
+      );
       return;
     }
 

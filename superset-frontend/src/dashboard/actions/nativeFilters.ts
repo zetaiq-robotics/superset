@@ -18,6 +18,8 @@
  *
  * Modified by ZetaIQ: a native filter save adopts the version it created.
  * Modified by ZetaIQ: writes count as own writes, so live events wait for them.
+ * Modified by ZetaIQ: a failed filter save shows an error and rethrows, so the filters window stays open
+ * and its later writes (display controls, links) do not run.
  */
 import {
   Filter,
@@ -29,6 +31,8 @@ import {
   ChartCustomizationDivider,
 } from '@superset-ui/core';
 import { Dispatch } from 'redux';
+import { t } from '@apache-superset/core/translation';
+import { addDangerToast } from 'src/components/MessageToasts/actions';
 import { RootState } from 'src/dashboard/types';
 import { cloneDeep, omit } from 'lodash-es';
 import { setDataMaskForFilterChangesComplete } from 'src/dataMask/actions';
@@ -91,7 +95,9 @@ const mergeFilterChanges = (
   });
   const order = [
     ...(changes.reordered ?? []).filter(id => id in merged),
-    ...Object.keys(merged).filter(id => !(changes.reordered ?? []).includes(id)),
+    ...Object.keys(merged).filter(
+      id => !(changes.reordered ?? []).includes(id),
+    ),
   ];
   return order.map(id => merged[id]) as Filter[];
 };
@@ -147,6 +153,8 @@ export const setFilterConfiguration =
         type: SET_NATIVE_FILTERS_CONFIG_FAIL,
         filterConfig: filterChanges,
       });
+      dispatch(addDangerToast(t('The filters could not be saved. Try again.')));
+      throw err;
     }
   };
 

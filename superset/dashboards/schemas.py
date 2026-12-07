@@ -14,11 +14,21 @@
 # KIND, either express or implied.  See the License for the
 # specific language governing permissions and limitations
 # under the License.
+# Modified by ZetaIQ: zeta_links (dashboard links) and the refresh keys in json_metadata.
 import re
+import uuid
 from typing import Any, Mapping, Union
 
-from marshmallow import fields, post_dump, post_load, pre_load, Schema
-from marshmallow.validate import Length, OneOf, ValidationError
+from marshmallow import (
+    fields,
+    post_dump,
+    post_load,
+    pre_load,
+    RAISE,
+    Schema,
+    validates_schema,
+)
+from marshmallow.validate import Length, OneOf, Regexp, ValidationError
 
 from superset import security_manager
 from superset.subjects.schemas import SubjectResponseSchema
@@ -198,6 +208,54 @@ class SharedLabelsColorsField(fields.Field):
         raise ValidationError("Not a valid list")
 
 
+def validate_dashboard_uuid(value: str) -> None:
+    try:
+        uuid.UUID(value)
+    except ValueError as ex:
+        raise ValidationError("not a dashboard uuid") from ex
+
+
+class ZetaLinkGroupSchema(Schema):
+    """Which dashboards a link lists: one folder, all of some tags, or a picked list."""
+
+    class Meta:
+        unknown = RAISE
+
+    kind = fields.Str(required=True, validate=OneOf(["folder", "tags", "pick"]))
+    folder = fields.Str(validate=Length(min=1, max=512))
+    subfolders = fields.Boolean()
+    tags = fields.List(
+        fields.Str(validate=Length(min=1, max=250)), validate=Length(min=1, max=10)
+    )
+    dashboards = fields.List(
+        fields.Str(validate=validate_dashboard_uuid), validate=Length(min=1, max=50)
+    )
+
+    @validates_schema
+    def validate_kind(self, data: dict[str, Any], **kwargs: Any) -> None:
+        wanted = {
+            "folder": {"folder", "subfolders"},
+            "tags": {"tags"},
+            "pick": {"dashboards"},
+        }[data["kind"]]
+        extra = set(data) - wanted - {"kind"}
+        if extra or not wanted - {"subfolders"} <= set(data):
+            raise ValidationError(f"a {data['kind']} group takes {sorted(wanted)}")
+
+
+class ZetaLinkSchema(Schema):
+    """One dashboard link shown in the filter bar."""
+
+    class Meta:
+        unknown = RAISE
+
+    id = fields.Str(required=True, validate=Regexp(r"^ZETA_LINK-[A-Za-z0-9_-]{1,40}$"))
+    title = fields.Str(required=True, validate=Length(min=1, max=60))
+    group = fields.Nested(ZetaLinkGroupSchema, required=True)
+    dropdown = fields.Boolean(required=True)
+    new_tab = fields.Boolean(required=True)
+
+
 class DashboardJSONMetadataSchema(Schema):
     # native_filter_configuration is for dashboard-native filters
     native_filter_configuration = fields.List(fields.Dict(), allow_none=True)
@@ -237,6 +295,12 @@ class DashboardJSONMetadataSchema(Schema):
     async_mode = fields.Str(
         allow_none=True,
         validate=OneOf(["default", "force_on", "force_off"]),
+    )
+    # saved by the filter bar's refresh settings
+    chart_refresh_intervals = fields.Dict(allow_none=True)
+    refresh_minimum = fields.Integer(allow_none=True)
+    zeta_links = fields.List(
+        fields.Nested(ZetaLinkSchema), allow_none=True, validate=Length(max=20)
     )
 
     @pre_load
