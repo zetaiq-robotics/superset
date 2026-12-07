@@ -31,6 +31,7 @@ import {
   NativeFiltersState,
   NativeFilterTarget,
   ColumnOption,
+  ZetaLinkDraft,
 } from '@superset-ui/core';
 import { GenericDataType } from '@apache-superset/core/common';
 import { Dataset } from '@superset-ui/chart-controls';
@@ -218,6 +219,8 @@ export type DashboardInfo = {
     positions?: JsonObject;
     filter_scopes?: JsonObject;
     async_mode?: AsyncModeOverride;
+    // Modified by ZetaIQ: links to other dashboards (ZetaLinkSchema).
+    zeta_links?: ZetaLinkDraft[];
   };
   crossFiltersEnabled: boolean;
   filterBarOrientation: FilterBarOrientation;

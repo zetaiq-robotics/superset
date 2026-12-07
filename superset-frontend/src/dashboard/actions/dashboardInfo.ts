@@ -18,10 +18,16 @@
  *
  * Modified by ZetaIQ: version-tracking actions; a metadata save sends If-Match and retries once on a 412.
  * Modified by ZetaIQ: writes count as own writes, so live events wait for them.
+ * Modified by ZetaIQ: saveZetaLinks, the dashboard links of the filters window.
  */
 import { Dispatch } from 'redux';
 import { t } from '@apache-superset/core/translation';
-import { makeApi, getClientErrorObject, JsonObject } from '@superset-ui/core';
+import {
+  makeApi,
+  getClientErrorObject,
+  JsonObject,
+  ZetaLinkDraft,
+} from '@superset-ui/core';
 import { addDangerToast } from 'src/components/MessageToasts/actions';
 import {
   ChartConfiguration,
@@ -39,6 +45,7 @@ import {
   versionOf,
 } from 'src/dashboard/live/versionTracker';
 import { onSave } from './dashboardState';
+import { NEW_DASHBOARD_ID } from '../util/constants';
 
 /** The version pair every dashboard write returns. */
 export type VersionPair = {
@@ -206,6 +213,38 @@ export const saveChartConfiguration =
         globalChartConfiguration,
       });
       dispatch(addDangerToast(t('Failed to save cross-filter scoping')));
+    }
+  };
+
+/**
+ * Store the dashboard's links (`json_metadata.zeta_links`, in bar order). A dashboard not stored yet keeps them in
+ * the page for its first save. On failure: an error toast, then the error is rethrown so the filters window stays
+ * open with its edits.
+ */
+export const saveZetaLinks =
+  (links: ZetaLinkDraft[]) =>
+  async (dispatch: Dispatch, getState: () => RootState) => {
+    const { id, metadata } = getState().dashboardInfo;
+    if (id === NEW_DASHBOARD_ID) {
+      dispatch(
+        dashboardInfoChanged({ metadata: { ...metadata, zeta_links: links } }),
+      );
+      return;
+    }
+    try {
+      const response = await saveMetadataChange(dispatch, getState, md => ({
+        ...md,
+        zeta_links: links,
+      }));
+      dispatch(
+        dashboardInfoChanged({
+          metadata: JSON.parse(response.result.json_metadata || '{}'),
+        }),
+      );
+      dispatch(dashboardSaveSucceeded(id));
+    } catch (error) {
+      dispatch(addDangerToast(t('The links could not be saved. Try again.')));
+      throw error;
     }
   };
 

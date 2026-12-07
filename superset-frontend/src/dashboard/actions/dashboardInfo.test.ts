@@ -17,6 +17,7 @@
  * under the License.
  *
  * Modified by ZetaIQ: tests for version tracking and the guarded metadata save.
+ * Modified by ZetaIQ: tests for saving dashboard links (zeta_links).
  */
 import { SupersetClient } from '@superset-ui/core';
 import { FilterBarOrientation, RootState } from 'src/dashboard/types';
@@ -29,11 +30,14 @@ import {
   saveChartConfiguration,
   saveCrossFiltersSetting,
   saveFilterBarOrientation,
+  saveZetaLinks,
+  DASHBOARD_INFO_UPDATED,
   setDashboardVersions,
   SAVE_CHART_CONFIG_COMPLETE,
   SAVE_CHART_CONFIG_FAIL,
 } from './dashboardInfo';
 import dashboardInfoReducer from '../reducers/dashboardInfo';
+import { NEW_DASHBOARD_ID } from '../util/constants';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -160,6 +164,11 @@ const settingWrites: [string, () => any, Record<string, unknown>][] = [
     () => saveCrossFiltersSetting(false),
     { cross_filters_enabled: false },
   ],
+  [
+    'dashboard links',
+    () => saveZetaLinks([{ id: 'ZETA_LINK-a', title: 'A' }]),
+    { zeta_links: [{ id: 'ZETA_LINK-a', title: 'A' }] },
+  ],
 ];
 
 const run = (thunk: any, dispatch: jest.Mock) =>
@@ -257,4 +266,59 @@ test('versions for another dashboard are ignored', () => {
       setDashboardVersions(1, { base: 'b', latest: 'b' }) as any,
     ).versions,
   ).toEqual({ base: 'b', latest: 'b' });
+});
+
+test('saving links hands the saved metadata to the page', async () => {
+  jest.spyOn(SupersetClient, 'request').mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        result: { json_metadata: '{"zeta_links":[{"id":"ZETA_LINK-a"}]}' },
+        last_modified_time: 1,
+      }),
+      { status: 200 },
+    ),
+  );
+  const dispatch = jest.fn();
+  await saveZetaLinks([{ id: 'ZETA_LINK-a', title: 'A' }])(dispatch, getState);
+  expect(dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: DASHBOARD_INFO_UPDATED,
+      newInfo: { metadata: { zeta_links: [{ id: 'ZETA_LINK-a' }] } },
+    }),
+  );
+});
+
+test('a failed links save shows an error and rethrows', async () => {
+  jest
+    .spyOn(SupersetClient, 'request')
+    .mockRejectedValue(new Response('{}', { status: 500 }));
+  const dispatch = jest.fn();
+  await expect(
+    saveZetaLinks([{ id: 'ZETA_LINK-a', title: 'A' }])(dispatch, getState),
+  ).rejects.toBeTruthy();
+  expect(dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: ADD_TOAST,
+      payload: expect.objectContaining({ toastType: ToastType.Danger }),
+    }),
+  );
+});
+
+test('a dashboard not stored yet keeps its links for its first save', async () => {
+  const request = jest.spyOn(SupersetClient, 'request');
+  const dispatch = jest.fn();
+  await saveZetaLinks([{ id: 'ZETA_LINK-a', title: 'A' }])(
+    dispatch,
+    () =>
+      ({ dashboardInfo: { id: NEW_DASHBOARD_ID, metadata: { a: 1 } } }) as any,
+  );
+  expect(request).not.toHaveBeenCalled();
+  expect(dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: DASHBOARD_INFO_UPDATED,
+      newInfo: {
+        metadata: { a: 1, zeta_links: [{ id: 'ZETA_LINK-a', title: 'A' }] },
+      },
+    }),
+  );
 });

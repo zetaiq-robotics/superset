@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import { FC, ReactNode, useCallback, useState } from 'react';
 import { t } from '@apache-superset/core/translation';
@@ -34,7 +36,12 @@ import NewItemDropdown from '../NewItemDropdown';
 import ItemSectionContent from './ItemSection';
 import { FilterRemoval } from '../types';
 import { FILTER_TYPE, CUSTOMIZATION_TYPE } from '../DraggableFilter';
-import { isFilterId, isChartCustomizationId, isDivider } from '../utils';
+import {
+  isFilterId,
+  isChartCustomizationId,
+  isDivider,
+  isLinkId,
+} from '../utils';
 
 // max-height constrains the sidebar so its inner Collapse can scroll when
 // there are many filters (sc-101839). The parent height chain through the
@@ -107,7 +114,15 @@ export interface ConfigModalSidebarProps {
   ) => void;
   itemTitles?: Record<string, string>;
   formValuesVersion?: number;
+  linkOrderedIds?: string[];
+  linkRemovedItems?: Record<string, FilterRemoval>;
+  linkErroredItems?: string[];
+  onAddLink?: () => void;
 }
+
+export const LINK_TYPE = 'LINK';
+const NO_IDS: string[] = [];
+const NO_REMOVALS: Record<string, FilterRemoval> = {};
 
 const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
   filterIds,
@@ -131,6 +146,10 @@ const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
   onCrossListDrop,
   itemTitles,
   formValuesVersion,
+  linkOrderedIds = NO_IDS,
+  linkRemovedItems = NO_REMOVALS,
+  linkErroredItems = NO_IDS,
+  onAddLink,
 }) => {
   const getTitle = useCallback(
     (id: string) => itemTitles?.[id] ?? getItemTitle(id),
@@ -169,6 +188,20 @@ const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
       const overCustomizationIndex = customizationOrderedIds.findIndex(
         id => id === over.id,
       );
+
+      // links reorder only among links
+      const activeLinkIndex = linkOrderedIds.indexOf(String(active.id));
+      if (activeLinkIndex !== -1) {
+        const overLinkIndex = linkOrderedIds.indexOf(String(over.id));
+        if (overLinkIndex !== -1) {
+          onRearrange(
+            activeLinkIndex,
+            overLinkIndex,
+            linkOrderedIds[activeLinkIndex],
+          );
+        }
+        return;
+      }
 
       const activeData = active.data.current;
 
@@ -230,7 +263,13 @@ const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
         onRearrange(activeCustomizationIndex, overCustomizationIndex, itemId);
       }
     },
-    [filterOrderedIds, customizationOrderedIds, onRearrange, onCrossListDrop],
+    [
+      filterOrderedIds,
+      customizationOrderedIds,
+      linkOrderedIds,
+      onRearrange,
+      onCrossListDrop,
+    ],
   );
 
   const handleDragCancel = useCallback(() => {
@@ -268,8 +307,16 @@ const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
     </div>
   );
 
+  const linksHeader: ReactNode = (
+    <div>
+      {t('Links')} ({linkOrderedIds.length})
+    </div>
+  );
+
   const hasNoItems =
-    filterOrderedIds.length === 0 && customizationOrderedIds.length === 0;
+    filterOrderedIds.length === 0 &&
+    customizationOrderedIds.length === 0 &&
+    linkOrderedIds.length === 0;
 
   return (
     <DndContext
@@ -284,6 +331,7 @@ const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
           <NewItemDropdown
             onAddFilter={onAddFilter}
             onAddCustomization={onAddCustomization}
+            onAddLink={onAddLink}
           />
         </StyledHeaderFlex>
         {hasNoItems ? (
@@ -343,6 +391,26 @@ const ConfigModalSidebar: FC<ConfigModalSidebarProps> = ({
                 onCrossListDrop={handleCustomizationCrossListDrop}
               />
             </StyledCollapse.Panel>
+
+            {onAddLink && (
+              <StyledCollapse.Panel key="links" header={linksHeader}>
+                <ItemSectionContent
+                  currentItemId={currentItemId}
+                  items={linkOrderedIds}
+                  removedItems={linkRemovedItems}
+                  erroredItems={linkErroredItems}
+                  getItemTitle={getTitle}
+                  onChange={onChange}
+                  onRearrange={onRearrange}
+                  onRemove={onRemove}
+                  restoreItem={restoreItem}
+                  dataTestId="link-title-container"
+                  deleteAltText={t('Remove link')}
+                  dragType={LINK_TYPE}
+                  isCurrentSection={isLinkId(currentItemId)}
+                />
+              </StyledCollapse.Panel>
+            )}
           </StyledCollapse>
         )}
       </StyledSidebarFlex>

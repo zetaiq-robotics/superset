@@ -17,10 +17,13 @@
  * under the License.
  */
 
+// Modified by ZetaIQ: saves filters, then display controls, then links, each awaited; a failure stops the rest
+// and keeps the window open. The window can open on its Links group.
 import { useCallback, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { setFilterConfiguration } from 'src/dashboard/actions/nativeFilters';
 import { saveChartCustomization } from 'src/dashboard/actions/chartCustomizationActions';
+import { saveZetaLinks } from 'src/dashboard/actions/dashboardInfo';
 import { SaveChangesType } from 'src/dashboard/components/nativeFilters/FiltersConfigModal/types';
 import FiltersConfigModal from 'src/dashboard/components/nativeFilters/FiltersConfigModal/FiltersConfigModal';
 
@@ -32,7 +35,7 @@ interface UseFilterConfigModalProps {
 
 interface UseFilterConfigModalReturn {
   isFilterConfigModalOpen: boolean;
-  openFilterConfigModal: () => void;
+  openFilterConfigModal: (initialSection?: 'links') => void;
   closeFilterConfigModal: () => void;
   handleSave: (changes: SaveChangesType) => Promise<void>;
   FilterConfigModalComponent: JSX.Element | null;
@@ -45,8 +48,11 @@ export const useFilterConfigModal = ({
 }: UseFilterConfigModalProps): UseFilterConfigModalReturn => {
   const dispatch = useDispatch();
   const [isFilterConfigModalOpen, setIsFilterConfigModalOpen] = useState(false);
+  const [initialSection, setInitialSection] = useState<'links'>();
 
-  const openFilterConfigModal = useCallback(() => {
+  const openFilterConfigModal = useCallback((section?: 'links') => {
+    // callers may hand an event over; only the literal opens the links
+    setInitialSection(section === 'links' ? 'links' : undefined);
     setIsFilterConfigModalOpen(true);
   }, []);
 
@@ -56,26 +62,26 @@ export const useFilterConfigModal = ({
 
   const handleSave = useCallback(
     async (changes: SaveChangesType) => {
-      try {
-        if (changes.filterChanges) {
-          dispatch(setFilterConfiguration(changes.filterChanges));
-        }
-        if (changes.customizationChanges) {
-          // Await so the delete commits before the modal closes, otherwise a
-          // quick "Apply filters" can re-persist the still-present control.
-          await dispatch(
-            saveChartCustomization(
-              changes.customizationChanges.modified,
-              changes.customizationChanges.deleted,
-              changes.customizationChanges.reordered,
-              true,
-            ),
-          );
-        }
-        closeFilterConfigModal();
-      } catch (error) {
-        // Error toast already shown in action, prevent modal close
+      // Each write shows its own error and rethrows: the later writes do not run and the window stays open.
+      if (changes.filterChanges) {
+        await dispatch(setFilterConfiguration(changes.filterChanges));
       }
+      if (changes.customizationChanges) {
+        // Await so the delete commits before the modal closes, otherwise a
+        // quick "Apply filters" can re-persist the still-present control.
+        await dispatch(
+          saveChartCustomization(
+            changes.customizationChanges.modified,
+            changes.customizationChanges.deleted,
+            changes.customizationChanges.reordered,
+            true,
+          ),
+        );
+      }
+      if (changes.linkChanges) {
+        await dispatch(saveZetaLinks(changes.linkChanges.links));
+      }
+      closeFilterConfigModal();
     },
     [dispatch, closeFilterConfigModal],
   );
@@ -88,6 +94,7 @@ export const useFilterConfigModal = ({
       key={`filters-for-${dashboardId}`}
       createNewOnOpen={createNewOnOpen}
       initialFilterId={initialFilterId}
+      initialSection={initialSection}
     />
   ) : null;
 

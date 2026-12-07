@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import { memo, RefObject } from 'react';
 import {
@@ -22,6 +24,8 @@ import {
   Divider,
   ChartCustomization,
   ChartCustomizationDivider,
+  getExtensionsRegistry,
+  ZetaLinkDraft,
 } from '@superset-ui/core';
 import type { FormInstance } from '@superset-ui/core/components';
 import { styled } from '@apache-superset/core/theme';
@@ -31,7 +35,7 @@ import FilterContentRenderer from './FilterContentRenderer';
 import CustomizationContentRenderer from './CustomizationContentRenderer';
 import { FiltersConfigFormHandle } from '../FiltersConfigForm/FiltersConfigForm';
 import { NativeFiltersForm, FilterRemoval } from '../types';
-import { isFilterId, isChartCustomizationId } from '../utils';
+import { isFilterId, isChartCustomizationId, isLinkId } from '../utils';
 
 const StyledContentFlex = styled(Flex)`
   flex: 1;
@@ -76,7 +80,18 @@ export interface ConfigModalContentProps {
   validateDependencies: () => void;
   getDependencySuggestion: (filterId: string) => string;
   handleModifyItem: (id: string) => void;
+  /** The link being edited (the current item), its dashboard, and where its form reports edits. */
+  link?: ZetaLinkDraft | null;
+  linkCount?: number;
+  dashboardId?: number;
+  onLinkChange?: (next: ZetaLinkDraft, valid: boolean) => void;
 }
+
+const StyledLinkPane = styled.div`
+  flex: 1;
+  overflow: auto;
+  padding: ${({ theme }) => theme.sizeUnit * 4}px;
+`;
 
 function ConfigModalContent({
   currentItemId,
@@ -99,7 +114,13 @@ function ConfigModalContent({
   validateDependencies,
   getDependencySuggestion,
   handleModifyItem,
+  link,
+  linkCount = 0,
+  dashboardId = 0,
+  onLinkChange,
 }: ConfigModalContentProps) {
+  const LinkForm = getExtensionsRegistry().get('dashboard.links.form');
+  const isLinkActive = isLinkId(currentItemId) && !!link;
   const isFilterActive =
     isFilterId(currentItemId) && filterIds.includes(currentItemId);
   const isCustomizationActive =
@@ -108,7 +129,8 @@ function ConfigModalContent({
 
   const hasNoItems =
     filterState.orderedIds.length === 0 &&
-    customizationState.orderedIds.length === 0;
+    customizationState.orderedIds.length === 0 &&
+    linkCount === 0;
   const showEmptyState = hasNoItems || !currentItemId;
 
   if (showEmptyState) {
@@ -180,6 +202,25 @@ function ConfigModalContent({
           handleModifyItem={handleModifyItem}
         />
       </div>
+      {isLinkActive && link && (
+        <StyledLinkPane data-test="link-config-pane">
+          {LinkForm && onLinkChange ? (
+            <LinkForm
+              key={link.id}
+              link={link}
+              dashboardId={dashboardId}
+              onChange={onLinkChange}
+            />
+          ) : (
+            <EmptyState
+              size="small"
+              title=""
+              image="empty.svg"
+              description={t('Links cannot be edited here.')}
+            />
+          )}
+        </StyledLinkPane>
+      )}
     </StyledContentFlex>
   );
 }

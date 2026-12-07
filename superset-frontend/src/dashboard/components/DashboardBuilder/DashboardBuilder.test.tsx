@@ -17,6 +17,7 @@
  * under the License.
  *
  * Modified by ZetaIQ: tests for the collapsing builder pane.
+ * Modified by ZetaIQ: tests for the `dashboard.content.top` extension.
  */
 // Imported first: loading this before 'spec/helpers/testing-library' or
 // '@superset-ui/core' ensures mockAntdWithDesktopBreakpoint is defined
@@ -29,7 +30,11 @@ import {
   within,
   screen,
 } from 'spec/helpers/testing-library';
-import { addAlpha, FeatureFlag } from '@superset-ui/core';
+import {
+  addAlpha,
+  FeatureFlag,
+  getExtensionsRegistry,
+} from '@superset-ui/core';
 import { supersetTheme } from '@apache-superset/core/theme';
 import {
   OPEN_FILTER_BAR_WIDTH,
@@ -433,6 +438,42 @@ describe('DashboardBuilder', () => {
     });
     const stickyContainer = getByTestId('dashboard-content-wrapper');
     expect(stickyContainer).toHaveClass('dashboard dashboard--editing');
+  });
+
+  // Modified by ZetaIQ: the `dashboard.content.top` extension above the grid.
+  test('renders dashboard.content.top above the grid while viewing', () => {
+    getExtensionsRegistry().set(
+      'dashboard.content.top',
+      ({ dashboardId }: { dashboardId: number }) => (
+        <div data-test="zeta-top">{`top ${dashboardId}`}</div>
+      ),
+    );
+    try {
+      const { getByTestId } = setup();
+      const top = getByTestId('zeta-top');
+      expect(top).toHaveTextContent(`top ${mockState.dashboardInfo.id}`);
+      expect(
+        // eslint-disable-next-line no-bitwise
+        top.compareDocumentPosition(getByTestId('dashboard-grid-gate')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    } finally {
+      getExtensionsRegistry().set('dashboard.content.top', undefined);
+    }
+  });
+
+  test('leaves dashboard.content.top out while editing', () => {
+    getExtensionsRegistry().set('dashboard.content.top', () => (
+      <div data-test="zeta-top" />
+    ));
+    try {
+      const { queryByTestId } = setup({
+        dashboardState: { ...mockState.dashboardState, editMode: true },
+      });
+      expect(queryByTestId('zeta-top')).not.toBeInTheDocument();
+    } finally {
+      getExtensionsRegistry().set('dashboard.content.top', undefined);
+    }
   });
 
   test('should render a DragDroppable DashboardHeader', () => {

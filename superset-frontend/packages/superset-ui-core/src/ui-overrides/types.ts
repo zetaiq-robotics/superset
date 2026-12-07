@@ -315,6 +315,15 @@ export interface ExploreSaveFolderProps {
   }): void;
 }
 
+/**
+ * Modified by ZetaIQ: a dashboard link as the links group of the filters window edits it. The stored shape
+ * (json_metadata.zeta_links) belongs to the extension that renders `dashboard.links.form`.
+ */
+export type ZetaLinkDraft = { id: string; title: string } & Record<
+  string,
+  unknown
+>;
+
 export type Extensions = Partial<{
   'alertsreports.header.icon': ComponentType;
   'load.drillby.options': LoadDrillByOptions;
@@ -325,6 +334,20 @@ export type Extensions = Partial<{
   // Modified by ZetaIQ: a component before the dashboard title (a way back to the list).
   'dashboard.nav.left': ComponentType;
   'dashboard.nav.right': ComponentType;
+  // Modified by ZetaIQ: a component at the end of the filter bar's controls (dashboard links), in both orientations,
+  // shown with or without filters; above the dashboard grid while viewing; and the form of one link in the filters
+  // window.
+  'dashboard.filterbar.end': ComponentType<{
+    dashboardId: number;
+    orientation: 'HORIZONTAL' | 'VERTICAL';
+  }>;
+  'dashboard.content.top': ComponentType<{ dashboardId: number }>;
+  'dashboard.links.form': ComponentType<{
+    link: ZetaLinkDraft;
+    dashboardId: number;
+    /** `valid`: the link can be saved as it stands (title and its dashboards set). */
+    onChange: (next: ZetaLinkDraft, valid: boolean) => void;
+  }>;
   // Modified by ZetaIQ: whether timed refresh can run now, and why not (e.g. the time window is fixed, so a refresh
   // would re-run the same data). Called on every render of the dashboard header and the refresh dialog, so it may
   // use React hooks.

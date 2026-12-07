@@ -17,6 +17,7 @@
  * under the License.
  */
 
+// Modified by ZetaIQ: a test for the "Add or edit links" item.
 import fetchMock from 'fetch-mock';
 import { waitFor, render, screen, within } from 'spec/helpers/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -272,4 +273,15 @@ test('On failed request, restore previous selection', async () => {
       within(horizontalItemAfter.closest('li')!).queryByLabelText('Selected'),
     ).not.toBeInTheDocument();
   });
+});
+
+test('an editor gets "Add or edit links" after "Add or edit filters and controls"', async () => {
+  await setup();
+  userEvent.click(screen.getByRole('button', { name: 'setting' }));
+  const filters = await screen.findByText('Add or edit filters and controls');
+  const links = screen.getByText('Add or edit links');
+  expect(
+    // eslint-disable-next-line no-bitwise
+    filters.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

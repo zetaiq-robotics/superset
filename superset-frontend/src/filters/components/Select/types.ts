@@ -54,6 +54,8 @@ export interface PluginFilterSelectCustomizeProps {
   operatorType?: SelectFilterOperatorType;
   /** ZetaIQ: column shown in the list instead of the value; the value column is still applied. */
   labelColumn?: string;
+  /** ZetaIQ: a default the viewer's options do not list falls back to the first listed option. */
+  zetaDefaultFallback?: boolean;
 }
 
 export type PluginFilterSelectQueryFormData = QueryFormData &

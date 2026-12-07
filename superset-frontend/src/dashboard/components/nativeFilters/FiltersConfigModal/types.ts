@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import {
   AdhocFilter,
@@ -27,6 +29,7 @@ import {
   ChartCustomizationDivider,
   ColumnOption,
   ChartCustomization,
+  ZetaLinkDraft,
 } from '@superset-ui/core';
 import { ReactNode } from 'react';
 
@@ -131,6 +134,8 @@ export type SaveFilterChangesType = {
 
 export type SaveChangesType = {
   filterChanges?: SaveFilterChangesType;
+  /** Every kept link, in bar order; stored whole as json_metadata.zeta_links. */
+  linkChanges?: { links: ZetaLinkDraft[] };
   customizationChanges?: {
     modified: (ChartCustomization | ChartCustomizationDivider)[];
     deleted: string[];

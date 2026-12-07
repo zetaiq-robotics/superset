@@ -15,6 +15,8 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import { FC } from 'react';
 import { t } from '@apache-superset/core/translation';
@@ -27,9 +29,14 @@ import { Icons } from '@superset-ui/core/components/Icons';
 interface Props {
   onAddFilter: (type: NativeFilterType) => void;
   onAddCustomization: (type: ChartCustomizationType) => void;
+  onAddLink?: () => void;
 }
 
-const NewItemDropdown: FC<Props> = ({ onAddFilter, onAddCustomization }) => {
+const NewItemDropdown: FC<Props> = ({
+  onAddFilter,
+  onAddCustomization,
+  onAddLink,
+}) => {
   const theme = useTheme();
 
   const menu: MenuProps = {
@@ -40,6 +47,8 @@ const NewItemDropdown: FC<Props> = ({ onAddFilter, onAddCustomization }) => {
         onAddCustomization(ChartCustomizationType.ChartCustomization);
       } else if (key === 'divider') {
         onAddFilter(NativeFilterType.Divider);
+      } else if (key === 'link') {
+        onAddLink?.();
       }
     },
     items: [
@@ -67,6 +76,20 @@ const NewItemDropdown: FC<Props> = ({ onAddFilter, onAddCustomization }) => {
           />
         ),
       },
+      ...(onAddLink
+        ? [
+            {
+              key: 'link',
+              label: t('Add link'),
+              icon: (
+                <Icons.LinkOutlined
+                  iconColor={theme.colorPrimary}
+                  iconSize="m"
+                />
+              ),
+            },
+          ]
+        : []),
     ],
   };
 

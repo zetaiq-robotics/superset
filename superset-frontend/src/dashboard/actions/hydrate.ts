@@ -16,7 +16,8 @@
  * specific language governing permissions and limitations
  * under the License.
  *
- * Modified by ZetaIQ: the tab's base version is seeded from the GET ETag.
+ * Modified by ZetaIQ: the tab's base version is seeded from the GET ETag, and
+ * stored dashboard links the server would refuse are dropped (zetaLinks).
  */
 /* eslint-disable camelcase */
 import { DataMaskStateWithId, JsonObject } from '@superset-ui/core';
@@ -29,6 +30,7 @@ import { initSliceEntities } from 'src/dashboard/reducers/sliceEntities';
 import { getInitialState as getInitialNativeFilterState } from 'src/dashboard/reducers/nativeFilters';
 import { applyDefaultFormData } from 'src/explore/store';
 import { buildActiveFilters } from 'src/dashboard/util/activeDashboardFilters';
+import zetaLinks from 'src/dashboard/util/zetaLinks';
 import { canDownloadData, findPermission } from 'src/utils/findPermission';
 import {
   canUserEditDashboard,
@@ -342,6 +344,8 @@ export const hydrateDashboard =
       );
     metadata.chart_configuration = chartConfiguration;
     metadata.global_chart_configuration = globalChartConfiguration;
+    if (metadata.zeta_links)
+      metadata.zeta_links = zetaLinks(metadata.zeta_links);
 
     const { roles } = user;
     const canEdit = canUserEditDashboard(dashboard, user);

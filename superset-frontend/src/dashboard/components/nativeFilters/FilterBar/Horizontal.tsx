@@ -15,12 +15,15 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: the `dashboard.filterbar.end` extension before the actions.
  */
 
 import { FC, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { t } from '@apache-superset/core/translation';
 import {
   DataMaskStateWithId,
+  getExtensionsRegistry,
   QueryObjectFilterClause,
 } from '@superset-ui/core';
 import { styled } from '@apache-superset/core/theme';
@@ -108,6 +111,7 @@ const UrlFilterTitle = styled.div`
 
 const HorizontalFilterBar: FC<HorizontalBarProps> = ({
   actions,
+  dashboardId,
   dataMaskSelected,
   filterValues,
   chartCustomizationValues,
@@ -199,6 +203,8 @@ const HorizontalFilterBar: FC<HorizontalBarProps> = ({
     );
   }, [activeUrlFilters, handleRemoveUrlFilter]);
 
+  const FilterBarEnd = getExtensionsRegistry().get('dashboard.filterbar.end');
+
   const hasFilters =
     filterValues.length > 0 ||
     selectedCrossFilters.length > 0 ||
@@ -232,6 +238,12 @@ const HorizontalFilterBar: FC<HorizontalBarProps> = ({
                   onClearAllComplete={onClearAllComplete}
                 />
               </>
+            )}
+            {FilterBarEnd && (
+              <FilterBarEnd
+                dashboardId={dashboardId}
+                orientation="HORIZONTAL"
+              />
             )}
             {actions}
           </>

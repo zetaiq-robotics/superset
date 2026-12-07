@@ -15,11 +15,19 @@
  * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
+ *
+ * Modified by ZetaIQ: a Links group (dashboard links, json_metadata.zeta_links) in the filters window.
  */
 import { memo, useEffect, useCallback, useMemo, useState, useRef } from 'react';
 import { uniq, debounce } from 'lodash-es';
 import { t } from '@apache-superset/core/translation';
-import { ChartCustomizationType, NativeFilterType } from '@superset-ui/core';
+import {
+  ChartCustomizationType,
+  NativeFilterType,
+  ZetaLinkDraft,
+} from '@superset-ui/core';
+import { useSelector } from 'react-redux';
+import type { RootState } from 'src/dashboard/types';
 import { styled, css, useTheme } from '@apache-superset/core/theme';
 import { Constants, Form, Icons, Flex } from '@superset-ui/core/components';
 import { ErrorBoundary } from 'src/components';
@@ -58,6 +66,8 @@ import {
   isChartCustomizationId,
   transformDividerId,
   isDivider,
+  isLinkId,
+  generateLinkId,
 } from './utils';
 import { ConfigModalContent } from './ConfigModalContent';
 import ConfigModalSidebar from './ConfigModalSidebar';
@@ -86,6 +96,23 @@ export interface FiltersConfigModalProps {
   createNewOnOpen?: boolean;
   onSave: (changes: SaveChangesType) => Promise<void>;
   onCancel: () => void;
+  /** 'links': open on the first link (or the empty state). */
+  initialSection?: 'links';
+}
+
+const NO_LINKS: ZetaLinkDraft[] = [];
+
+// The stored links this window can list: objects with a link id and a string title; anything else is skipped.
+function storedLinks(raw: unknown): ZetaLinkDraft[] {
+  if (!Array.isArray(raw)) return NO_LINKS;
+  return raw.filter(
+    (l): l is ZetaLinkDraft =>
+      !!l &&
+      typeof l === 'object' &&
+      typeof l.id === 'string' &&
+      isLinkId(l.id) &&
+      typeof l.title === 'string',
+  );
 }
 
 function getInitialRenderedItems(
@@ -101,6 +128,7 @@ function FiltersConfigModal({
   createNewOnOpen,
   onSave,
   onCancel,
+  initialSection,
 }: FiltersConfigModalProps) {
   const theme = useTheme();
   const [form] = Form.useForm<NativeFiltersForm>();
@@ -120,7 +148,38 @@ function FiltersConfigModal({
     [chartCustomizationConfigMap],
   );
 
+  const dashboardId = useSelector<RootState, number>(
+    ({ dashboardInfo }) => dashboardInfo.id,
+  );
+  const rawLinks = useSelector<RootState, unknown>(
+    ({ dashboardInfo }) =>
+      (dashboardInfo.metadata as Record<string, unknown> | undefined)
+        ?.zeta_links,
+  );
+  const linkConfigMap = useMemo(
+    () =>
+      Object.fromEntries(storedLinks(rawLinks).map(l => [l.id, l])) as Record<
+        string,
+        ZetaLinkDraft
+      >,
+    [rawLinks],
+  );
+  const initialLinkOrder = useMemo(
+    () => Object.keys(linkConfigMap),
+    [linkConfigMap],
+  );
+  // links edited or added in this window, by id; the stored ones otherwise
+  const [linkDrafts, setLinkDrafts] = useState<Record<string, ZetaLinkDraft>>(
+    {},
+  );
+  const [invalidLinkIds, setInvalidLinkIds] = useState<string[]>([]);
+  const getLink = useCallback(
+    (id: string) => linkDrafts[id] ?? linkConfigMap[id],
+    [linkDrafts, linkConfigMap],
+  );
+
   const filterState = useItemStateManager(initialFilterOrder, filterConfigMap);
+  const linkState = useItemStateManager(initialLinkOrder, linkConfigMap);
   const customizationState = useItemStateManager(
     initialCustomizationOrder,
     chartCustomizationConfigMap,
@@ -131,6 +190,7 @@ function FiltersConfigModal({
   const [activeCollapseKeys, setActiveCollapseKeys] = useState<string[]>([
     'filters',
     'chartCustomizations',
+    'links',
   ]);
 
   const filterIds = useMemo(
@@ -148,7 +208,9 @@ function FiltersConfigModal({
   );
 
   const initialCurrentFilterId =
-    initialFilterId ?? filterIds[0] ?? chartCustomizationIds[0] ?? '';
+    initialSection === 'links'
+      ? (initialLinkOrder[0] ?? '')
+      : (initialFilterId ?? filterIds[0] ?? chartCustomizationIds[0] ?? '');
   const [currentItemId, setCurrentItemId] = useState<string>(
     initialCurrentFilterId,
   );
@@ -200,7 +262,8 @@ function FiltersConfigModal({
   const handleModifyItem = useCallback(
     (id: string) => {
       const isFilter = isFilterId(id);
-      const state = isFilter ? filterState : customizationState;
+      let state = isFilter ? filterState : customizationState;
+      if (isLinkId(id)) state = linkState;
 
       if (!state.changes.modified.includes(id)) {
         state.setChanges(prev => ({
@@ -209,13 +272,16 @@ function FiltersConfigModal({
         }));
       }
     },
-    [filterState, customizationState],
+    [filterState, customizationState, linkState],
   );
 
   const resetForm = useCallback(
     (isSaving = false) => {
       filterState.resetState();
       customizationState.resetState();
+      linkState.resetState();
+      setLinkDrafts({});
+      setInvalidLinkIds([]);
       setSaveAlertVisible(false);
 
       const resetItemId = filterIds[0] ?? chartCustomizationIds[0] ?? '';
@@ -233,6 +299,7 @@ function FiltersConfigModal({
       if (!isSaving) {
         filterState.setOrderedIds(initialFilterOrder);
         customizationState.setOrderedIds(initialCustomizationOrder);
+        linkState.setOrderedIds(initialLinkOrder);
       }
 
       form.resetFields(['filters']);
@@ -246,6 +313,8 @@ function FiltersConfigModal({
       initialCustomizationOrder,
       filterState,
       customizationState,
+      linkState,
+      initialLinkOrder,
     ],
   );
 
@@ -276,6 +345,10 @@ function FiltersConfigModal({
     onSave,
     canBeUsedAsDependency: filterOperations.canBeUsedAsDependency,
     resetForm,
+    linkState,
+    initialLinkOrder,
+    getLink,
+    invalidLinkIds,
   });
 
   const customizationOperations = useCustomizationOperations({
@@ -284,6 +357,44 @@ function FiltersConfigModal({
     setActiveItem,
     setSaveAlertVisible,
   });
+  // remove, undo and reorder work the same for links
+  const linkOperations = useCustomizationOperations({
+    customizationState: linkState,
+    handleModifyItem,
+    setActiveItem,
+    setSaveAlertVisible,
+  });
+
+  const addLink = useCallback(() => {
+    const id = generateLinkId();
+    setLinkDrafts(prev => ({
+      ...prev,
+      [id]: {
+        id,
+        title: '',
+        group: { kind: 'pick', dashboards: [] },
+        dropdown: true,
+        new_tab: false,
+      },
+    }));
+    linkState.setNewIds([...linkState.newIds, id]);
+    linkState.setOrderedIds([...linkState.orderedIds, id]);
+    handleModifyItem(id);
+    setActiveItem(id);
+    setSaveAlertVisible(false);
+  }, [linkState, handleModifyItem, setActiveItem]);
+
+  const handleLinkChange = useCallback(
+    (next: ZetaLinkDraft, valid: boolean) => {
+      setLinkDrafts(prev => ({ ...prev, [next.id]: next }));
+      setInvalidLinkIds(prev =>
+        valid ? prev.filter(id => id !== next.id) : uniq([...prev, next.id]),
+      );
+      handleModifyItem(next.id);
+      setSaveAlertVisible(false);
+    },
+    [handleModifyItem],
+  );
 
   const getAvailableFilters = useCallback(
     (filterId: string) =>
@@ -297,31 +408,41 @@ function FiltersConfigModal({
   const restoreItem = useCallback(
     (id: string) => {
       const isFilter = isFilterId(id);
-      if (isFilter) {
+      if (isLinkId(id)) {
+        linkOperations.restoreCustomization(id);
+      } else if (isFilter) {
         filterOperations.restoreFilter(id);
       } else {
         customizationOperations.restoreCustomization(id);
       }
     },
-    [filterOperations, customizationOperations],
+    [filterOperations, customizationOperations, linkOperations],
   );
 
   const handleRemoveItem = useCallback(
     (id: string) => {
       const isFilter = isFilterId(id);
-      if (isFilter) {
+      if (isLinkId(id)) {
+        linkOperations.handleRemoveCustomization(id);
+      } else if (isFilter) {
         filterOperations.handleRemoveFilter(id);
       } else {
         customizationOperations.handleRemoveCustomization(id);
       }
     },
-    [filterOperations, customizationOperations],
+    [filterOperations, customizationOperations, linkOperations],
   );
 
   const handleRearrangeItems = useCallback(
     (dragIndex: number, targetIndex: number, id: string) => {
       const isFilter = isFilterId(id);
-      if (isFilter) {
+      if (isLinkId(id)) {
+        linkOperations.handleRearrangeCustomizations(
+          dragIndex,
+          targetIndex,
+          id,
+        );
+      } else if (isFilter) {
         filterOperations.handleRearrangeFilters(dragIndex, targetIndex, id);
       } else {
         customizationOperations.handleRearrangeCustomizations(
@@ -331,7 +452,7 @@ function FiltersConfigModal({
         );
       }
     },
-    [filterOperations, customizationOperations],
+    [filterOperations, customizationOperations, linkOperations],
   );
 
   const handleCrossListMove = useCallback(
@@ -495,9 +616,17 @@ function FiltersConfigModal({
   useOpenModal(isOpen, filterOperations.addFilter, createNewOnOpen);
 
   useRemoveCurrentFilter(
-    { ...filterState.removedItems, ...customizationState.removedItems },
+    {
+      ...filterState.removedItems,
+      ...customizationState.removedItems,
+      ...linkState.removedItems,
+    },
     currentItemId,
-    [...filterState.orderedIds, ...customizationState.orderedIds],
+    [
+      ...filterState.orderedIds,
+      ...customizationState.orderedIds,
+      ...linkState.orderedIds,
+    ],
     setActiveItem,
   );
 
@@ -596,6 +725,10 @@ function FiltersConfigModal({
                 restoreItem={restoreItem}
                 onCollapseChange={setActiveCollapseKeys}
                 onCrossListDrop={handleCrossListMove}
+                linkOrderedIds={linkState.orderedIds}
+                linkRemovedItems={linkState.removedItems}
+                linkErroredItems={linkState.erroredIds}
+                onAddLink={addLink}
               />
 
               <ConfigModalContent
@@ -629,6 +762,10 @@ function FiltersConfigModal({
                   filterOperations.getDependencySuggestion
                 }
                 handleModifyItem={handleModifyItem}
+                link={isLinkId(currentItemId) ? getLink(currentItemId) : null}
+                linkCount={linkState.orderedIds.length}
+                dashboardId={dashboardId}
+                onLinkChange={handleLinkChange}
               />
             </StyledMainFlex>
           </BaseForm>
